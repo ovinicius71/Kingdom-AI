@@ -6,6 +6,7 @@ import type { Bitmap } from './raster';
 export function fontText(str: string): string {
   return str
     .replace(/\(.*?\)/g, '')
+    .replace(/\d+/g, '') // nomes sem números (a fonte tem dígitos para o HUD)
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toUpperCase()

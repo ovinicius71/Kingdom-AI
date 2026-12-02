@@ -5,13 +5,15 @@
 <title>Gerador de Vilas</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  html,body{margin:0;background:#000;color:#e8e8e8;font-family:ui-monospace,Menlo,Consolas,monospace}
+  html,body{margin:0;background:#0d1424;color:#e8e8e8;font-family:ui-monospace,Menlo,Consolas,monospace}
   main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box}
   canvas{image-rendering:pixelated;max-width:min(92vw,720px);height:auto}
   .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
-  button{background:#000;color:#fff;border:2px solid #fff;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
-  button:hover{background:#fff;color:#000}
+  button{background:#0d1424;color:#e8dcc4;border:2px solid #e8b050;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
+  button:hover{background:#e8b050;color:#0d1424}
   .seed{font-size:12px;color:#8a8a8a}
+  .hint{font-size:12px;color:#7a7a7a;max-width:560px;text-align:center;line-height:1.6;margin:0}
+  .hint b{color:#cfcfcf;font-weight:normal}
 </style>
 </head>
 <body>
@@ -22,6 +24,7 @@
     <button id="grade">GRADE: OFF</button>
     <span class="seed" id="seed"></span>
   </div>
+  <p class="hint"><b>Castelo</b>: pedra em grade e bandeiras · <b>Capela</b>: sino, cruz e vitral · <b>Casa chique</b>: telhado roxo e enxaimel · <b>Celeiro</b>: porta com X, feno e plantação · <b>Casa</b>: madeira em listras e janelas acesas. Tudo em tiles 8×8 desenhados em código.</p>
 </main>
 <!-- scripts clássicos (sem ES modules) para funcionar abrindo o arquivo direto, via file:// -->
 <script src="src/palette.js"></script>
@@ -34,24 +37,44 @@
 {
   // Parâmetros de URL: ?seed=123&size=24&buildings=6&grid=1
   const qs = new URLSearchParams(location.search);
-  const SIZE = parseInt(qs.get('size')) || 18;
+  const SIZE = parseInt(qs.get('size')) || 24;
   const NB = parseInt(qs.get('buildings')) || undefined;
-  const SCALE = 4, PAD_TOP = 26, PAD = 10;
-  const W = SIZE * TS + PAD * 2, H = SIZE * TS + PAD_TOP + PAD;
+  const SCALE = 4, PAD_TOP = 26, PAD = 10, PAD_BOT = 22;
+  const W = SIZE * TS + PAD * 2, H = SIZE * TS + PAD_TOP + PAD_BOT;
 
   const cv = document.getElementById('c'), ctx = cv.getContext('2d');
   cv.width = W * SCALE; cv.height = H * SCALE;
-  const R = makeRenderer(ctx, SCALE);
   let showGrid = qs.get('grid') === '1', cur = 0;
+
+  // moldura ornamentada: corda dourada/marrom em volta do mapa
+  function frame(R, x0, y0, w, h) {
+    const A = PAL.y, B = PAL.n, C = PAL.N;
+    for (let i = -4; i < w + 4; i++) for (const [yy, o] of [[y0 - 4, 0], [y0 + h + 1, 1]]) for (let k = 0; k < 3; k++)
+      R.px(x0 + i, yy + k, k === 1 ? ((i + o) % 4 < 2 ? A : B) : C);
+    for (let j = -4; j < h + 4; j++) for (const [xx, o] of [[x0 - 4, 0], [x0 + w + 1, 1]]) for (let k = 0; k < 3; k++)
+      R.px(xx + k, y0 + j, k === 1 ? ((j + o) % 4 < 2 ? A : B) : C);
+    for (const [cx, cy] of [[x0 - 5, y0 - 5], [x0 + w, y0 - 5], [x0 - 5, y0 + h], [x0 + w, y0 + h]])
+      for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) R.px(cx + i, cy + j, (i === 0 || j === 0 || i === 4 || j === 4) ? A : (i === 2 && j === 2 ? A : C));
+  }
+  function hud(R, y) {
+    const heart = ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'], empty = ['.r.r.', 'r.r.r', 'r...r', '.r.r.', '..r..'];
+    for (let k = 0; k < 3; k++) { const m = k < 2 ? heart : empty; for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) if (m[j][i] === 'r') R.px(PAD + k * 7 + i, y + j, PAL.R); }
+    const cx = W - PAD - 22;
+    for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) R.px(cx + i, y - 1 + j, (i === 0 || j === 0 || i === 4 || j === 6) ? PAL.y : (j === 3 && i === 2 ? PAL.y : PAL.N));
+    R.drawText('X 7', cx + 14, y);
+  }
 
   function render(seed) {
     cur = seed;
+    const R = makeRenderer(ctx, SCALE);
     const v = generateVillage(seed, { size: SIZE, buildings: NB });
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = PAL['.']; ctx.fillRect(0, 0, cv.width, cv.height);
     R.drawText(v.name[0], W / 2, 4);
     R.drawText(v.name[1], W / 2, 11);
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++)
       R.drawTile(v.grid[y][x], PAD + x * TS, PAD_TOP + y * TS);
+    frame(R, PAD, PAD_TOP, SIZE * TS, SIZE * TS);
+    hud(R, PAD_TOP + SIZE * TS + 10);
     if (showGrid) {
       ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1;
       for (let i = 0; i <= SIZE; i++) {

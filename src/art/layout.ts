@@ -47,62 +47,157 @@ export function isHiddenIndoors(world: World, npc: Npc, mode: BuildingMode): boo
   return !!l && INDOOR_KINDS.includes(l.kind);
 }
 
-// ---------- composição de cada local ----------
+// ---------- composição de cada local (plantas do protótipo "Noite") ----------
 
 type Grid = string[][];
 type Put = (x: number, y: number, tile: string, solid?: boolean) => void;
+type Plan = (string | null)[][];
+
+const _ = null;
+/** Castelo do protótipo (10×6): torres com teto cônico, menagem, ameias, portão 2×2, estandartes. */
+const CASTLE: Plan = [
+  [_, 'flag', _, _, _, _, _, _, _, 'flag'],
+  ['cone_l', 'cone_r', 'void', 'slate_tl', 'slate_t', 'slate_t', 'slate_tr', 'void', 'cone_l', 'cone_r'],
+  ['tower_l', 'tower_r', 'void', 'stone_win', 'stone', 'stone', 'stone_win', 'void', 'tower_l', 'tower_r'],
+  ['tower_win', 'tower_r', 'battlement', 'battlement', 'battlement', 'battlement', 'battlement', 'battlement', 'tower_win', 'tower_r'],
+  ['tower_l', 'tower_slit', 'stone_slit', 'stone', 'gate_00', 'gate_10', 'stone', 'stone_slit', 'tower_l', 'tower_slit'],
+  ['tower_l', 'tower_r', 'stone_banner', 'stone', 'gate_01', 'gate_11', 'stone', 'stone_banner', 'tower_l', 'tower_r'],
+];
+/** Capela do protótipo (3×5), porta no meio da última linha. */
+const CHAPEL: Plan = [
+  [_, 'cross', _],
+  [_, 'belfry', _],
+  ['slate_tl', 'slate_t', 'slate_tr'],
+  ['stone', 'rose', 'stone'],
+  ['lancet', 'chapel_door', 'lancet'],
+];
+/** Casa chique do protótipo (5×5) como taverna: placa ao lado da porta. */
+const TAVERN: Plan = [
+  [_, _, _, 'chimney', _],
+  ['plum_tl', 'plum_t', 'plum_t', 'plum_t', 'plum_tr'],
+  ['plum_l', 'plum', 'plum', 'plum', 'plum_r'],
+  ['timber_win', 'timber', 'timber_win', 'timber2', 'timber_win'],
+  ['timber_win', 'sign_tavern', 'timber_door', 'timber', 'timber_win'],
+];
+
+/** Assenta uma planta com o canto (px, py); null mantém o terreno (clareira). */
+function stamp(plan: Plan, px: number, py: number, put: Put): void {
+  plan.forEach((row, j) => row.forEach((t, i) => t !== null && put(px + i, py + j, t)));
+}
+
+/** Clareira: o retângulo do local vira grama rala antes da construção (destaca a silhueta). */
+function clear(l: Location, put: Put): void {
+  for (let yy = l.rect.y; yy < l.rect.y + l.rect.h; yy++) for (let xx = l.rect.x; xx < l.rect.x + l.rect.w; xx++) put(xx, yy, 'grass', true);
+}
+
+/** Portão 2×2 com a folha da direita na porta do local. */
+function gate2x2(door: Vec2, put: Put): void {
+  put(door.x - 1, door.y - 1, 'gate_00');
+  put(door.x, door.y - 1, 'gate_10');
+  put(door.x - 1, door.y, 'gate_01');
+  put(door.x, door.y, 'gate_11');
+}
+
+/** Modo corte: contorno do material, piso por dentro. */
+function cutaway(l: Location, wall: string, floor: string, put: Put): void {
+  const { x, y, w, h } = l.rect;
+  for (let yy = y; yy < y + h; yy++) {
+    for (let xx = x; xx < x + w; xx++) {
+      const border = xx === x || xx === x + w - 1 || yy === y || yy === y + h - 1;
+      put(xx, yy, border ? wall : floor);
+    }
+  }
+}
 
 function compose(l: Location, mode: BuildingMode, put: Put, world: World): void {
   const { x, y, w, h } = l.rect;
   const door = doorOf(l);
   const corte = mode === 'corte';
-  const border = (xx: number, yy: number) => xx === x || xx === x + w - 1 || yy === y || yy === y + h - 1;
-  const each = (fn: (xx: number, yy: number) => string) => {
-    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) put(xx, yy, fn(xx, yy));
-  };
   const cx = x + Math.floor(w / 2);
 
   switch (l.kind) {
-    case 'casa':
-      each((xx, yy) => (corte ? (border(xx, yy) ? 'wall' : 'floor_wood') : yy < y + h - 1 ? 'roof' : 'wall'));
-      put(door.x, door.y, 'door');
+    case 'casa': {
+      if (corte) {
+        cutaway(l, 'wall', 'floor_wood', put);
+        put(door.x, door.y, 'door');
+        break;
+      }
+      for (let xx = x; xx < x + w; xx++) {
+        const edge = xx === x ? 'l' : xx === x + w - 1 ? 'r' : '';
+        put(xx, y, edge === 'l' ? 'roof_tl' : edge === 'r' ? 'roof_tr' : 'roof_t');
+        for (let yy = y + 1; yy < y + h - 1; yy++) put(xx, yy, edge ? `roof_${edge}` : 'roof');
+        const r = hash01(world.seed + 7, xx, y);
+        put(xx, y + h - 1, xx === door.x ? 'door' : r < 0.6 ? 'wall_win' : r < 0.8 ? 'wall_dark' : 'wall');
+      }
       break;
+    }
     case 'castelo':
-      each((xx, yy) => {
-        if (yy === y) return xx === x || xx === x + w - 1 ? 'tower_top' : 'battlement';
-        if (corte) return border(xx, yy) ? 'castle_wall' : 'floor_stone';
-        return yy < y + h - 3 && xx > x && xx < x + w - 1 ? 'castle_roof' : 'castle_wall';
-      });
-      put(cx, y, 'flag');
-      put(door.x, door.y, 'gate');
+      clear(l, put);
+      if (corte) {
+        cutaway(l, 'stone', 'floor_stone', put);
+        for (let xx = x; xx < x + w; xx++) put(xx, y, 'battlement');
+        put(x, y, 'tower_l');
+        put(x + w - 1, y, 'tower_r');
+        put(cx, y, 'flag');
+        gate2x2(door, put);
+        break;
+      }
+      stamp(CASTLE, door.x - 5, y + h - CASTLE.length, put);
       break;
     case 'igreja':
-      each((xx, yy) => (corte ? (border(xx, yy) ? 'wall' : 'floor_stone') : yy < y + h - 2 ? 'chapel_roof' : 'wall'));
-      put(cx, corte ? y + 1 : y, 'bell');
-      put(door.x, door.y, 'door');
-      break;
-    case 'quartel':
-      each((xx, yy) => {
-        if (yy === y) return 'battlement';
-        if (corte) return border(xx, yy) ? 'castle_wall' : 'floor_stone';
-        return yy <= y + 3 && xx > x && xx < x + w - 1 ? 'roof' : 'castle_wall';
-      });
-      put(cx, y, 'flag');
-      put(door.x, door.y, 'gate');
-      break;
-    case 'prisao':
-      each((xx, yy) => {
-        if (yy === y) return 'battlement';
-        if (corte && !border(xx, yy)) return 'floor_stone';
-        return yy === y + 2 && (xx - x) % 2 === 1 ? 'bars' : 'castle_wall';
-      });
-      put(door.x, door.y, 'gate');
+      clear(l, put);
+      if (corte) {
+        cutaway(l, 'stone', 'floor_stone', put);
+        put(cx, y + 1, 'belfry');
+        put(door.x, door.y, 'chapel_door');
+        break;
+      }
+      stamp(CHAPEL, door.x - 1, y + h - CHAPEL.length, put);
       break;
     case 'taverna':
-      each((xx, yy) => (corte ? (border(xx, yy) ? 'wall' : 'floor_wood') : yy < y + 3 ? 'roof' : 'wall'));
-      put(door.x - 2, corte ? y + 1 : y + h - 2, 'tavern_sign');
-      put(door.x, door.y, 'door');
+      clear(l, put);
+      if (corte) {
+        cutaway(l, 'timber', 'floor_wood', put);
+        put(x + 1, y + 1, 'sign_tavern');
+        put(door.x, door.y, 'timber_door');
+        break;
+      }
+      stamp(TAVERN, door.x - 2, y + h - TAVERN.length, put);
       break;
+    case 'quartel':
+    case 'prisao': {
+      if (corte) {
+        cutaway(l, 'stone', 'floor_stone', put);
+        for (let xx = x; xx < x + w; xx++) put(xx, y, 'battlement');
+        gate2x2(door, put);
+        break;
+      }
+      const quartel = l.kind === 'quartel';
+      const bodyTop = quartel ? y + 3 : y; // o quartel tem telhado de ardósia; a prisão é só muralha
+      if (quartel) {
+        clear(l, put);
+        for (let xx = x + 1; xx < x + w - 1; xx++) {
+          const edge = xx === x + 1 ? 'l' : xx === x + w - 2 ? 'r' : '';
+          put(xx, y + 1, edge === 'l' ? 'slate_tl' : edge === 'r' ? 'slate_tr' : 'slate_t');
+          put(xx, y + 2, edge ? `slate_${edge}` : 'slate');
+        }
+        put(x + 1, y, 'flag');
+        put(x + w - 2, y, 'flag');
+      }
+      for (let yy = bodyTop; yy < y + h; yy++) {
+        for (let xx = x; xx < x + w; xx++) {
+          let t = 'stone';
+          if (yy === bodyTop) t = 'battlement';
+          else if ((yy - bodyTop) % 2 === 1 && (xx - x) % 2 === 1) t = 'stone_slit';
+          else if (quartel && yy === bodyTop + 2 && (xx === x + 1 || xx === x + w - 2)) t = 'stone_banner';
+          if (xx === x) t = yy === bodyTop ? 'battlement' : 'tower_l';
+          if (xx === x + w - 1) t = yy === bodyTop ? 'battlement' : 'tower_r';
+          put(xx, yy, t);
+        }
+      }
+      gate2x2(door, put);
+      break;
+    }
     case 'praca':
       // chão aberto (não sólido) com o poço no meio
       for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) put(xx, yy, yy === y + Math.floor(h / 2) && xx === cx ? 'well' : 'path', false);
@@ -112,13 +207,13 @@ function compose(l: Location, mode: BuildingMode, put: Put, world: World): void 
         for (let xx = x; xx < x + w; xx++) {
           const row = (yy - y) % 4;
           const gap = (xx - x) % 4 === 3;
-          put(xx, yy, !gap && row === 1 ? 'awning' : !gap && row === 2 ? 'stall' : 'path', false);
+          put(xx, yy, !gap && row === 1 ? 'stall_awning' : !gap && row === 2 ? 'stall_counter' : 'path', false);
         }
       }
       break;
     case 'fazenda': {
       const t = farmTile(world);
-      for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) put(xx, yy, t, false);
+      for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) put(xx, yy, yy === y && xx !== cx ? 'fence' : yy === y ? 'path' : t, false);
       break;
     }
     case 'floresta':
@@ -136,9 +231,17 @@ function composeLot(id: BuildingId, done: boolean, put: Put): void {
         continue;
       }
       const top = yy === y;
-      if (id === 'celeiro') put(xx, yy, top ? 'barn_roof' : xx === mid ? 'barn_door' : xx === x || xx === x + w - 1 ? 'hay' : 'wood_wall');
-      else if (id === 'moinho') put(xx, yy, top ? (xx === mid ? 'mill_blades' : 'roof') : xx === mid ? 'door' : 'wall');
-      else put(xx, yy, top ? ((xx - x) % 3 === 0 ? 'logs' : 'barn_roof') : xx === mid ? 'barn_door' : 'wood_wall');
+      const edge = xx === x ? 'tl' : xx === x + w - 1 ? 'tr' : 't';
+      if (id === 'celeiro') {
+        if (top) put(xx, yy, `thatch_${edge}`);
+        else put(xx, yy, xx === x || xx === x + w - 1 ? 'hay' : xx === mid - 1 ? 'barn_door_00' : xx === mid ? 'barn_door_10' : xx === x + w - 2 ? 'barn_loft' : 'barn_wall');
+      } else if (id === 'moinho') {
+        if (top) put(xx, yy, xx === mid ? 'mill_blades' : `slate_${edge}`);
+        else put(xx, yy, xx === mid ? 'door' : xx % 3 === 0 ? 'stone_win' : 'stone');
+      } else {
+        if (top) put(xx, yy, edge === 't' && (xx - x) % 3 === 1 ? 'logs' : `thatch_${edge}`);
+        else put(xx, yy, xx === mid - 1 ? 'barn_door_00' : xx === mid ? 'barn_door_10' : 'barn_wall');
+      }
     }
   }
 }

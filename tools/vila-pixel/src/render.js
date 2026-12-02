@@ -2,6 +2,7 @@
 const TS = 8;
 
 function makeRenderer(ctx, scale) {
+  const pal = PAL;
   const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x * scale, y * scale, scale, scale); };
 
   function drawTile(key, tx, ty) {
@@ -13,7 +14,7 @@ function makeRenderer(ctx, scale) {
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
       const c = m[y][x];
       if (c === '.') continue;
-      px(tx + x, ty + y, PAL[c] || '#ff00ff');
+      px(tx + x, ty + y, pal[c] || '#ff00ff');
     }
   }
 

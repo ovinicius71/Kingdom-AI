@@ -26,7 +26,7 @@ OUT = ROOT / "out"
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("seeds", nargs="*", type=int, default=[42, 7, 1234, 2026])
-    ap.add_argument("--size", type=int, default=18)
+    ap.add_argument("--size", type=int, default=24)
     ap.add_argument("--buildings", type=int, default=0)
     args = ap.parse_args()
 

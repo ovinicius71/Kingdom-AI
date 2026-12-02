@@ -20,16 +20,20 @@ test('grid 64×48, todas as chaves existem, determinístico', () => {
   expect(buildMapGrid(createWorld(4), 'telhados')).not.toEqual(g);
 });
 
-test('telhados: castelo com torres/ameias no topo e casas com telhado', () => {
+test('telhados: castelo do protótipo (cones, ameias, portão 2×2), casas com empena, capela com campanário', () => {
   const g = buildMapGrid(w, 'telhados');
   const c = loc('sala_do_trono').rect;
-  const top = g[c.y].slice(c.x, c.x + c.w);
-  expect(top).toContain('tower_top');
-  expect(top).toContain('battlement');
+  const inCastle = g.slice(c.y, c.y + c.h).flatMap((r) => r.slice(c.x, c.x + c.w));
+  for (const k of ['cone_l', 'battlement', 'flag', 'gate_00', 'gate_11']) expect(inCastle, k).toContain(k);
   const h = loc('casa_1').rect;
-  expect(at(g, h.x, h.y)).toBe('roof');
+  expect(at(g, h.x, h.y)).toBe('roof_tl');
+  expect(at(g, h.x + h.w - 1, h.y)).toBe('roof_tr');
   const d = doorOf(loc('sala_do_trono'));
-  expect(at(g, d.x, d.y)).toBe('gate');
+  expect(['gate_01', 'gate_11']).toContain(at(g, d.x, d.y));
+  const i = loc('igreja').rect;
+  expect(g.slice(i.y, i.y + i.h).flatMap((r) => r.slice(i.x, i.x + i.w))).toContain('belfry');
+  const t = loc('taverna').rect;
+  expect(g.slice(t.y, t.y + t.h).flatMap((r) => r.slice(t.x, t.x + t.w))).toContain('sign_tavern');
 });
 
 test('corte: interior de casa é piso de madeira e do castelo é piso de pedra', () => {
@@ -85,7 +89,7 @@ test('lote do celeiro: vazio, em obra (andaime) e pronto', () => {
   w.economy.buildings.celeiro = { id: 'celeiro', progressHours: 1, requiredHours: 24, effect: 1, done: false };
   expect(lotTile()).toBe('scaffold');
   w.economy.buildings.celeiro.done = true;
-  expect(lotTile()).toBe('barn_roof');
+  expect(lotTile()).toBe('thatch_t');
 });
 
 test('assinatura muda com lavoura, obras e modo; não muda com o tempo', () => {

@@ -1,94 +1,64 @@
-# Tarefa: mais tipos de construção
+# Tarefa: mais construções e polimento
 
-Hoje a vila só tem um tipo de casa (`house` em `src/buildings.js`). A ideia é ter variedade:
-castelo, celeiros, casas mais chiques e outras construções, **sem perder o estilo da referência**.
-Leia o CLAUDE.md antes, principalmente as regras de estilo e o loop de verificação.
+## Estado atual (design final: Noite)
+
+Já implementado em `src/buildings.js` + `src/tiles.js`:
+
+| Tipo | Tamanho | Leitura visual | Zona |
+|---|---|---|---|
+| `house` | 3–5 × 3 | madeira em listras, telhado com empena, janelas acesas | any |
+| `manor` (casa chique) | 5 × 5 | 2 andares, telhado roxo, enxaimel, chaminé, jardim com sebe e flores | center |
+| `barn` (celeiro) | 5 × 3 | madeira, porta dupla com X creme, feno, plantação cercada | edge |
+| `chapel` (capela) | 3 × 5 | pedra em grade, campanário com sino, cruz dourada, vitral redondo | center |
+| `castle` (castelo) | 10 × 6 | torres com teto cônico e bandeira, torre de menagem, ameias, portão com grade, estandartes | top |
+
+O gerador já tem: construções obrigatórias primeiro (`required`), `minSize`, zonas (`top`/`center`/`edge`),
+hook `decorate(api)`, clareira de grama baixa em volta das construções, preferência por variedade
+(cada repetição do mesmo tipo fica menos provável) e aldeões que não grudam uns nos outros.
+
+Leia o CLAUDE.md antes, principalmente "Regras do estilo Noite" e o loop de verificação.
+Lembrete: desenhe a forma sólida; a etapa TEXTURA NOITE aplica as listras sozinha.
 
 ## Como uma construção funciona
 
 ```js
-BUILDINGS.barn = {
-  weight: 0.6,      // chance relativa
-  max: 2,           // limite por vila
-  zone: 'edge',     // 'center' | 'edge' | 'any'
+BUILDINGS.tavern = {
+  weight: 0.6, max: 1, zone: 'center', minSize: 20,
   make(rnd) {
-    // devolve a planta: matriz de chaves de TILES (null = mantém o terreno)
-    // e a posição da porta, que precisa estar na ÚLTIMA linha da planta
+    // planta: matriz de chaves de TILES (null = mantém o terreno, 'void' = preto)
+    // a porta precisa estar na ÚLTIMA linha da planta
     return { tiles: [[...], [...], [...]], door: { x: 2, y: 2 } };
+  },
+  decorate({ b, put, free, rnd }) {
+    // opcional: put(x, y, 'tile', solido?) em células onde free(x, y) for true
   },
 };
 ```
 
-O gerador cuida de posicionar sem sobrepor, ligar a porta ao poço por caminho e marcar tudo
-como sólido. A folha `tiles.html` mostra 3 amostras de cada tipo automaticamente.
+## Próximas construções sugeridas
 
-## Construções pedidas (prioridade)
-
-### 1. Casa chique / sobrado (`manor`)
-- Maior que a casa comum: 5–7 de largura, **4 linhas** (2 de telhado + 2 de parede = 2 andares).
-- Tiles novos: `wall_window` (parede com janela: um retângulo `.` com moldura `p` ou `w`),
-  `chimney` (topo de telhado com chaminé saindo para cima), talvez `roof_fancy`
-  (padrão de telhado diferente, ex.: escamas).
-- Porta centralizada e simétrica. Opcional: cerca (`fence`) baixa em volta ou jardim com arbustos.
-- Zona: `center` (perto da praça).
-
-### 2. Celeiro (`barn`)
-- Largo e baixo: 4–6 × 3. Telhado com cor/padrão **diferente da casa** para ler como celeiro à
-  distância. Pode usar cor nova (ex.: vermelho mais escuro/marrom) e padrão em V (duas águas).
-- Parede de **madeira** (tracejado vertical em `p`), não pedra.
-- Porta dupla: 2 tiles `barn_door_l` / `barn_door_r` lado a lado (use só um como `door` na planta).
-- Arredores: tiles `hay` (fardo de feno) e `fence`; opcionalmente um `field` (plantação em
-  fileiras) ao lado. Isso pode ser feito com `null` + decoração extra no gerador (ver abaixo).
-- Zona: `edge` (periferia, perto da floresta).
-
-### 3. Castelo (`castle`)
-- Único (`max: 1`) e grande: 7–9 × 5–6. Precisa de mapa maior: teste com `--size 26`.
-- Tiles novos: `castle_wall` (pedra mais densa que `wall`), `battlement` (ameias: topo recortado
-  em dentes, linha de cima da muralha), `tower_top` (torre redonda/quadrada nos cantos),
-  `gate` (portão grande em arco, ocupa o lugar da porta), `flag` (bandeira em `R` ou cor nova).
-- Composição sugerida (de cima para baixo): torres nos cantos + ameias → telhado do salão central
-  → muralha → muralha com portão no meio.
-- Zona: `edge` no topo do mapa (pode criar `zone: 'top'` se precisar).
-- Deve ter o caminho mais "importante" saindo do portão (ver "estrada principal" abaixo).
-
-### 4. Outras construções (depois das 3 acima)
 | Tipo | Ideia de leitura visual | Zona |
 |---|---|---|
-| `chapel` capela | telhado estreito + torre com sino (`bell`, tile de fundo branco) | center |
-| `watchtower` torre de vigia | 1–2 de largura, alta, ameias no topo | edge |
-| `windmill` moinho | corpo de pedra + pás em X (tile `mill_blades`) | edge |
-| `smithy` ferreiro | casa pequena + bigorna (tile branco) + fumaça (`.` com pontos `w`) | any |
-| `tavern` taverna | casa larga + placa pendurada (tile branco com caneca) | center |
-| `market` mercado | barracas com toldo listrado (`awning`), sem porta → precisa de regra nova | center |
-| `stable` estábulo | madeira + cerca + cavalo | edge |
+| `tavern` taverna | casa larga de madeira, 2 andares, placa creme com caneca ao lado da porta | center |
+| `smithy` ferreiro | pedra em grade, forja acesa (dourado/vermelho) na fachada, bigorna na frente | any |
+| `windmill` moinho | torre de pedra 2×3 + pás em X (tile `mill_blades` 2×2 acima) | edge |
+| `watchtower` torre de vigia | reaproveita `tower_l/r` + `cone_l/r`, 2×4, sem muralha | edge |
+| `market` mercado | barracas com toldo listrado (`awning`), sem porta → `door: null` | center |
+| `stable` estábulo | madeira + cerca + cavalo em ciano/creme | edge |
+| `river` rio / lago | água em listras horizontais roxo/azul (`v`/`V`), ponte de madeira — como na referência Noite | terreno |
+| `ruins` ruínas | pedra em grade incompleta, sem telhado, com mato | edge |
 
-## Mudanças no gerador que provavelmente serão necessárias
+Mudanças no gerador que provavelmente serão necessárias:
+- **Construções sem porta** (mercado, plantação solta): permitir `door: null` e pular o roteamento.
+- **Estrada principal:** ligar o portão do castelo à praça primeiro e fazer a saída do mapa partir dela.
+- **Muralha opcional** em volta do castelo usando `battlement` + `stone` como tiles de terreno.
 
-- **Zona 'top'** (ou genérica com âncora) para o castelo.
-- **Decoração ao redor** da construção: um hook opcional `decorate(grid, b, rnd)` no `BUILDINGS`
-  para pôr feno, cerca, plantação e jardim depois que a construção é colocada.
-  Rode-o antes dos caminhos e marque o que for sólido.
-- **Estrada principal:** o portão do castelo deve ser ligado ao poço/praça primeiro, e a saída do
-  mapa deve sair dessa estrada.
-- **Construções sem porta** (mercado, plantação): permitir `door: null` e pular o roteamento,
-  ou ligar pela borda mais próxima do caminho.
-- **Mapa maior por padrão** quando houver castelo (ex.: 24–26). Hoje o padrão é 18.
-- Garanta que **sempre caiba**: se o castelo não couber, tente de novo menor ou pule.
+## Critérios de pronto (para cada construção nova)
 
-## Critérios de pronto
-
-- [ ] `castle`, `barn` e `manor` no catálogo, com tiles novos seguindo as regras do CLAUDE.md.
-- [ ] `out/tiles.png` mostra cada tile novo legível isolado e cada construção legível como "aquilo".
-      Alguém olhando sem legenda tem que distinguir celeiro de casa de castelo.
-- [ ] Tiles novos com no máximo 2 cores + preto, e paleta total ≤ 14 cores.
-- [ ] Todas as portas/portões conectadas por caminho; nenhum caminho atravessa construção.
-- [ ] Mesma seed → mesmo mapa.
-- [ ] Sem erro de JS e sem xadrez magenta em nenhuma das seeds testadas
-      (`python tools/preview.py 1 2 3 42 99 --size 26 --buildings 8`).
-- [ ] Comparação final lado a lado com `referencia/village-de-rouge.jpg`: o estilo continua o mesmo.
-
-## Dica de processo
-
-Faça **uma construção por vez**: desenhe os tiles, veja em `tiles.html`/`out/tiles.png`, ajuste,
-e só então coloque no gerador e veja no mapa. Pixel art 8×8 quase nunca sai certa na primeira
-tentativa: espere 2–4 rodadas por tile e olhe o resultado a cada rodada.
+- [ ] Legível sem legenda: alguém distingue de casa, celeiro, capela e castelo só de olhar.
+- [ ] Combinação de cores própria (ver CLAUDE.md → Regras do estilo Noite → Legibilidade).
+- [ ] Telhado com empena (`*_tl` / `*_tr`), se tiver telhado.
+- [ ] Porta conectada por caminho; nenhum caminho atravessa construção.
+- [ ] Mesma seed → mesmo mapa; sem erro de JS e sem xadrez magenta
+      (`python tools/preview.py 1 2 3 42 99`).
+- [ ] Comparação lado a lado com `referencia/noite-referencia.jpg`: o estilo continua o mesmo.

@@ -7,8 +7,8 @@ const px = (b: { width: number; data: Uint8ClampedArray }, x: number, y: number)
 test('rasterTile: poço tem o canto branco e o miolo preto', () => {
   const b = rasterTile('well');
   expect([b.width, b.height]).toEqual([8, 8]);
-  expect(px(b, 0, 0)).toEqual([0xf2, 0xf2, 0xf2, 255]);
-  expect(px(b, 1, 1)).toEqual([0, 0, 0, 255]);
+  expect(px(b, 0, 0)).toEqual([0xe8, 0xdc, 0xc4, 255]);
+  expect(px(b, 1, 1)).toEqual([0x0d, 0x14, 0x24, 255]); // fundo azul-marinho
 });
 
 test('tile desconhecido vira xadrez magenta', () => {
@@ -19,7 +19,7 @@ test('tile desconhecido vira xadrez magenta', () => {
 test('rasterGrid: 2×1 tiles → 16×8 pixels, na ordem', () => {
   const b = rasterGrid([['well', 'path']]);
   expect([b.width, b.height]).toEqual([16, 8]);
-  expect(px(b, 8, 0)).toEqual([0x9a, 0x77, 0x28, 255]);
+  expect(px(b, 8, 0)).toEqual([0x3a, 0x45, 0x60, 255]);
 });
 
 test('fontText: maiúsculas, sem acento, sem número nem profissão', () => {
