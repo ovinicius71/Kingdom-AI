@@ -24,3 +24,11 @@ export function createRng(seed: number): Rng {
     state: () => s,
   };
 }
+
+/** Usa a RNG guardada num objeto (ex.: World) e grava o estado de volta. */
+export function withRng<T>(holder: { rngState: number }, fn: (r: Rng) => T): T {
+  const r = createRng(holder.rngState);
+  const out = fn(r);
+  holder.rngState = r.state();
+  return out;
+}

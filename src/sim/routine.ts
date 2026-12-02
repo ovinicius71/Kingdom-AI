@@ -1,0 +1,37 @@
+import { GAME_MS_PER_HOUR, hourOfDay } from './clock';
+import { withRng } from './rng';
+import type { Npc, PlannedAction, World } from './types';
+
+export const HUNGER_PER_GAME_HOUR = 100 / 24;
+export const ENERGY_LOSS_PER_GAME_HOUR = 100 / 16;
+export const ENERGY_GAIN_SLEEPING_PER_GAME_HOUR = 100 / 8;
+
+const clamp = (v: number) => Math.max(0, Math.min(100, v));
+
+export function isNight(hour: number): boolean {
+  return hour >= 22 || hour < 6;
+}
+
+export function isResting(npc: Npc): boolean {
+  return npc.task?.action.tipo === 'descansar' && npc.task.phase === 'performing';
+}
+
+export function updateNeeds(npc: Npc, simDtMs: number): void {
+  const hours = simDtMs / GAME_MS_PER_HOUR;
+  npc.needs.fome = clamp(npc.needs.fome + HUNGER_PER_GAME_HOUR * hours);
+  npc.needs.energia = clamp(
+    npc.needs.energia + (isResting(npc) ? ENERGY_GAIN_SLEEPING_PER_GAME_HOUR : -ENERGY_LOSS_PER_GAME_HOUR) * hours,
+  );
+}
+
+export function isCriticalHunger(npc: Npc): boolean {
+  return npc.needs.fome >= 90;
+}
+
+export function chooseRoutineTask(world: World, npc: Npc): PlannedAction {
+  const h = hourOfDay(world.clock);
+  if (npc.needs.fome >= 60) return { tipo: 'comer', params: { local: npc.purse >= 1 ? 'mercado' : npc.home } };
+  if (isNight(h) || npc.needs.energia <= 15) return { tipo: 'descansar', params: { local: npc.home } };
+  if (h >= 8 && h < 17) return { tipo: 'trabalhar', params: { local: npc.workplace } };
+  return { tipo: 'ir_a', params: { local: withRng(world, (r) => r.pick(['praca', 'taverna'])) } };
+}
