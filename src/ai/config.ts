@@ -1,10 +1,14 @@
+export type AiMode = 'fake' | 'real' | 'cloud';
+
 export interface AiConfig {
-  mode: 'fake' | 'real';
+  /** fake: respostas prontas; real: Ollama + OpenRouter; cloud: só OpenRouter. */
+  mode: AiMode;
   localModel: string;
   cloudModel: string;
   cloudPriceIn: number;
   cloudPriceOut: number;
   budgetUsd: number;
+  cloudPerMinute: number;
 }
 
 type Env = Record<string, string | boolean | undefined>;
@@ -18,11 +22,12 @@ const num = (v: unknown, d: number) => {
 
 export function readAiConfig(env: Env = import.meta.env as Env): AiConfig {
   return {
-    mode: str(env.VITE_AI_MODE, 'fake') === 'real' ? 'real' : 'fake',
+    mode: (['real', 'cloud'] as const).find((m) => m === str(env.VITE_AI_MODE, 'fake')) ?? 'fake',
     localModel: str(env.VITE_LOCAL_MODEL, 'qwen3:8b'),
     cloudModel: str(env.VITE_CLOUD_MODEL, ''),
     cloudPriceIn: num(env.VITE_CLOUD_PRICE_IN, 0.3),
     cloudPriceOut: num(env.VITE_CLOUD_PRICE_OUT, 1),
     budgetUsd: num(env.VITE_BUDGET_USD, 0.5),
+    cloudPerMinute: num(env.VITE_CLOUD_PER_MINUTE, 20),
   };
 }

@@ -17,7 +17,7 @@ export const IMPORTANT_THRESHOLD = 7;
 export const IMPORTANT_COOLDOWN_MS = 10_000;
 export const BUBBLE_MS = 4000;
 
-/** Sob carga no modelo local, os NPCs pensam com menos frequência (até 2x mais devagar). */
+/** Sob carga (fila do local ou, no modo só nuvem, da nuvem), os NPCs pensam com menos frequência (até 2x mais devagar). */
 export function loadMultiplier(pendingLocal: number): number {
   return 1 + Math.min(1, pendingLocal / 5);
 }
@@ -106,7 +106,7 @@ export class MindSystem {
       }
     } finally {
       mind.thinking = false;
-      mind.nextThinkAtMs = this.activeMs + this.rng.int(THINK_MIN_MS, THINK_MAX_MS) * loadMultiplier(this.gateway.pendingCount('local'));
+      mind.nextThinkAtMs = this.activeMs + this.rng.int(THINK_MIN_MS, THINK_MAX_MS) * loadMultiplier(Math.max(this.gateway.pendingCount('local'), this.gateway.pendingCount('cloud')));
     }
   }
 

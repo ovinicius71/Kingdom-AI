@@ -40,3 +40,14 @@ test('modo falso', () => {
 test('provedores com fila', () => {
   expect(formatStatus(base).providers).toBe('Local ligado (2 na fila), nuvem ligada (0 na fila)');
 });
+
+test('modo só nuvem: sem aviso de Ollama', () => {
+  const s = formatStatus({ ...base, mode: 'cloud', localUp: false, pendingCloud: 3 });
+  expect(s.warning).toBeNull();
+  expect(s.providers).toBe('Só nuvem (3 na fila)');
+});
+
+test('modo só nuvem: sem modelo/chave ou teto atingido avisa', () => {
+  expect(formatStatus({ ...base, mode: 'cloud', localUp: false, cloudUp: false }).warning).toBe('Nuvem sem modelo configurado — NPCs só na rotina');
+  expect(formatStatus({ ...base, mode: 'cloud', localUp: false, spentUsd: 0.5 }).warning).toBe('Teto de gasto atingido — NPCs só na rotina');
+});

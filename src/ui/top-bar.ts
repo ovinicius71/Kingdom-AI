@@ -8,7 +8,7 @@ export interface StatusInput {
   cloudUp: boolean;
   pendingLocal: number;
   pendingCloud: number;
-  mode: 'fake' | 'real';
+  mode: 'fake' | 'real' | 'cloud';
 }
 
 export interface StatusView { clock: string; cost: string; providers: string; warning: string | null }
@@ -17,7 +17,10 @@ export function formatStatus(s: StatusInput): StatusView {
   const budgetExceeded = s.spentUsd >= s.capUsd;
   const cloudUsable = s.cloudUp && !budgetExceeded;
   let warning: string | null = null;
-  if (s.mode === 'real') {
+  if (s.mode === 'cloud') {
+    if (budgetExceeded) warning = 'Teto de gasto atingido — NPCs só na rotina';
+    else if (!s.cloudUp) warning = 'Nuvem sem modelo configurado — NPCs só na rotina';
+  } else if (s.mode === 'real') {
     if (!s.localUp && !cloudUsable) warning = 'Sem IA disponível — NPCs só na rotina';
     else if (!s.localUp) warning = 'Ollama fora do ar — usando nuvem';
     else if (budgetExceeded) warning = 'Teto de gasto atingido — só modelo local';
@@ -28,7 +31,9 @@ export function formatStatus(s: StatusInput): StatusView {
     providers:
       s.mode === 'fake'
         ? 'IA falsa'
-        : `Local ${s.localUp ? 'ligado' : 'fora do ar'} (${s.pendingLocal} na fila), nuvem ${s.cloudUp ? 'ligada' : 'desligada'} (${s.pendingCloud} na fila)`,
+        : s.mode === 'cloud'
+          ? `Só nuvem (${s.pendingCloud} na fila)`
+          : `Local ${s.localUp ? 'ligado' : 'fora do ar'} (${s.pendingLocal} na fila), nuvem ${s.cloudUp ? 'ligada' : 'desligada'} (${s.pendingCloud} na fila)`,
     warning,
   };
 }

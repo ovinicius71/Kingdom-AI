@@ -100,7 +100,7 @@ test('fake provider respeita o abort', async () => {
 });
 
 test('config: padrões', () => {
-  expect(readAiConfig({})).toEqual({ mode: 'fake', localModel: 'qwen3:8b', cloudModel: '', cloudPriceIn: 0.3, cloudPriceOut: 1, budgetUsd: 0.5 });
+  expect(readAiConfig({})).toEqual({ mode: 'fake', localModel: 'qwen3:8b', cloudModel: '', cloudPriceIn: 0.3, cloudPriceOut: 1, budgetUsd: 0.5, cloudPerMinute: 20 });
   expect(readAiConfig({ VITE_AI_MODE: 'real', VITE_BUDGET_USD: '2' })).toMatchObject({ mode: 'real', budgetUsd: 2 });
 });
 
@@ -111,4 +111,10 @@ test('ollama: healthCheck false quando o modelo não foi baixado', async () => {
   expect(await new OllamaProvider('/api/ollama', 'qwen3:8b').healthCheck()).toBe(true);
   mockFetch({ models: [{ name: 'qwen3:latest' }] });
   expect(await new OllamaProvider('/api/ollama', 'qwen3').healthCheck()).toBe(true);
+});
+
+test('config: modo só nuvem e limite por minuto', () => {
+  expect(readAiConfig({ VITE_AI_MODE: 'cloud' }).mode).toBe('cloud');
+  expect(readAiConfig({}).cloudPerMinute).toBe(20);
+  expect(readAiConfig({ VITE_CLOUD_PER_MINUTE: '60' }).cloudPerMinute).toBe(60);
 });

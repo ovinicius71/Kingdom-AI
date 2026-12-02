@@ -184,3 +184,12 @@ test('modelo local inexistente (404) marca o local fora do ar', async () => {
   await expect(p).rejects.toThrow();
   expect(gw.health().localUp).toBe(false);
 });
+
+test('só nuvem: pensamentos de rotina vão para a nuvem', async () => {
+  const cloud = new Manual('cloud');
+  const gw = new AiGateway({ cloud }, cfg());
+  const p = gw.request(req('x'));
+  await flush();
+  cloud.ok(0);
+  expect((await p).provider).toBe('cloud');
+});

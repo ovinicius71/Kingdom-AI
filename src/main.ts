@@ -22,10 +22,15 @@ const world = createWorld(seed);
 const providers: Partial<Record<ProviderId, LlmProvider>> = {};
 if (cfg.mode === 'fake') providers.fake = new FakeProvider(undefined, 400);
 else {
-  providers.local = new OllamaProvider('/api/ollama', cfg.localModel);
+  if (cfg.mode === 'real') providers.local = new OllamaProvider('/api/ollama', cfg.localModel);
   if (cfg.cloudModel) providers.cloud = new OpenRouterProvider('/api/openrouter', cfg.cloudModel, cfg.cloudPriceIn, cfg.cloudPriceOut);
 }
-const gateway = new AiGateway(providers, { ...DEFAULT_GATEWAY, mode: cfg.mode, budgetUsd: cfg.budgetUsd });
+const gateway = new AiGateway(providers, {
+  ...DEFAULT_GATEWAY,
+  mode: cfg.mode === 'fake' ? 'fake' : 'real',
+  budgetUsd: cfg.budgetUsd,
+  cloudPerMinute: cfg.cloudPerMinute,
+});
 const log = new ObserverLog();
 gateway.onCall = (c) => log.addCall(c);
 const mind = new MindSystem(world, gateway, log, createRng(seed + 1));

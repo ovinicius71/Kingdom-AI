@@ -22,6 +22,13 @@ Em `.env.local`:
 
 - `VITE_AI_MODE=fake`: respostas prontas, sem gastar nada e sem precisar do Ollama. Serve para mexer no jogo.
 - `VITE_AI_MODE=real`: usa o Ollama no seu PC e, se configurada, a OpenRouter.
+- `VITE_AI_MODE=cloud`: usa só a OpenRouter, sem Ollama. Tudo vai para a nuvem, inclusive a rotina, então gasta mais.
+
+### Só nuvem (sem Ollama)
+
+1. Configure a OpenRouter como abaixo (chave e `VITE_CLOUD_MODEL`).
+2. Coloque `VITE_AI_MODE=cloud` no `.env.local` e rode `npm run dev`.
+3. Fique de olho no gasto na barra superior. Com 12 NPCs pensando, são cerca de 20 chamadas por minuto. Num modelo barato isso dá, por estimativa, entre US$0,30 e US$1 por hora. Ajuste `VITE_BUDGET_USD` (teto por sessão; ao atingir, os NPCs ficam só na rotina) e `VITE_CLOUD_PER_MINUTE` (com a fila cheia, os NPCs pensam com menos frequência).
 
 ### Ollama (modelo local)
 

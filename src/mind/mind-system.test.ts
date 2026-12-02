@@ -180,3 +180,11 @@ test('update também processa conversas pendentes', async () => {
   expect(w.pendingConversations).toHaveLength(0);
   expect(log.conversations).toHaveLength(1);
 });
+
+test('intervalo considera a fila da nuvem (modo só nuvem)', async () => {
+  vi.spyOn(gw, 'pendingCount').mockImplementation((p) => (p === 'cloud' ? 5 : 0));
+  npc.mind!.nextThinkAtMs = 0;
+  ms.update(16);
+  await flush();
+  expect(npc.mind!.nextThinkAtMs - ms.activeMs).toBeGreaterThanOrEqual(60_000);
+});
