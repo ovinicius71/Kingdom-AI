@@ -1,3 +1,4 @@
+import { createEconomy } from './economy/index';
 import { createDefaultMap } from './map';
 import type { Npc, World } from './types';
 
@@ -22,6 +23,7 @@ export function mkNpc(over: { mind?: boolean } & Partial<Omit<Npc, 'mind'>> = {}
     memories: [],
     relations: {},
     task: null,
+    satisfacao: 60,
     mind: mind
       ? { persona: '', bio: '', summary: '', currentThought: '', intention: '', plan: [], thinking: false, nextThinkAtMs: 0, lastImportantTriggerMs: -Infinity }
       : null,
@@ -39,5 +41,6 @@ export function mkWorld(npcs: Npc[]): World {
     bubbles: [],
     rngState: 1,
     nextId: 1,
+    economy: createEconomy(),
   };
 }

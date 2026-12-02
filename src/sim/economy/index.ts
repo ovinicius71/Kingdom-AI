@@ -1,0 +1,65 @@
+import { gameMinutes } from '../clock';
+import type { World } from '../types';
+import type { EconomyState } from './types';
+
+export function createEconomy(): EconomyState {
+  return {
+    food: 120,
+    wood: 80,
+    treasuryReal: 300,
+    treasuryDeclared: 300,
+    farm: { state: 'vazia', crop: 'trigo', nextCrop: 'trigo', growth: 0, health: 100, laborHours: 0, lastHarvestCrop: null },
+    taxLevel: 'medio',
+    taxLevelDeclared: 'medio',
+    taxSkimPct: 0,
+    rationing: false,
+    rationAlternate: false,
+    rationingDeclared: false,
+    buildings: {},
+    crises: [],
+    harshWinter: false,
+    coldToday: false,
+    stage: 'calmo',
+    stageChangedAtMin: -Infinity,
+    lowSinceMin: null,
+    revoltSinceMin: null,
+    banquetUntilMin: -Infinity,
+    banquetFactor: 1,
+    wagesToday: {},
+    deliveries: [],
+    ledger: [],
+    orders: [],
+    alerts: [],
+    scheduled: [],
+    lastHourTick: 6,
+    gameOver: null,
+  };
+}
+
+type HourlyFn = (world: World, hour: number) => void;
+const extraHourly: HourlyFn[] = [];
+
+/** Uma hora de jogo: subsistemas horários e, nas horas 6/12/18, os diários. */
+function runHour(world: World, hour: number): void {
+  for (const fn of extraHourly) fn(world, hour);
+}
+
+/** Roda cada hora inteira de jogo ainda não processada, em ordem, uma única vez. */
+export function stepEconomy(world: World): void {
+  const eco = world.economy;
+  const current = Math.floor(gameMinutes(world.clock) / 60);
+  while (eco.lastHourTick < current && !eco.gameOver) {
+    eco.lastHourTick++;
+    runHour(world, eco.lastHourTick);
+  }
+}
+
+/** Ganchos só para testes. */
+export const __testing = {
+  registerHourly(fn: HourlyFn): void {
+    extraHourly.push(fn);
+  },
+  reset(): void {
+    extraHourly.length = 0;
+  },
+};

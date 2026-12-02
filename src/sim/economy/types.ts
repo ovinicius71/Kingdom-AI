@@ -1,0 +1,94 @@
+import type { NpcId } from '../types';
+
+export type Season = 'primavera' | 'verao' | 'outono' | 'inverno';
+export type CropId = 'trigo' | 'cevada' | 'nabo';
+export type FarmState = 'vazia' | 'plantando' | 'crescendo' | 'pronta' | 'colhendo';
+
+export interface Farm {
+  state: FarmState;
+  crop: CropId;
+  nextCrop: CropId;
+  growth: number;
+  health: number;
+  laborHours: number;
+  lastHarvestCrop: CropId | null;
+}
+
+export type TaxLevel = 'baixo' | 'medio' | 'alto';
+export type UnrestStage = 'calmo' | 'agitacao' | 'protesto' | 'revolta';
+export type BuildingId = 'celeiro' | 'moinho' | 'deposito';
+
+export interface Construction {
+  id: BuildingId;
+  progressHours: number;
+  requiredHours: number;
+  /** 0..1 — cai quando o responsável desvia dinheiro da obra. */
+  effect: number;
+  done: boolean;
+}
+
+export type CrisisId = 'seca' | 'praga' | 'geada' | 'ratos' | 'incendio' | 'inverno_rigoroso' | 'mercadores_atrasados';
+export interface ActiveCrisis { id: CrisisId; untilMin: number }
+
+export interface LedgerEntry { timeMin: number; descricao: string; declarado: number; real: number }
+
+export type DecreeKind = 'impostos' | 'cultura' | 'racionamento' | 'comprar_comida' | 'construir' | 'reprimir' | 'banquete';
+export type Decree =
+  | { kind: 'impostos'; level: TaxLevel }
+  | { kind: 'cultura'; crop: CropId }
+  | { kind: 'racionamento'; on: boolean }
+  | { kind: 'comprar_comida'; verba: number }
+  | { kind: 'construir'; building: BuildingId }
+  | { kind: 'reprimir' }
+  | { kind: 'banquete' };
+
+export type OrderMode = 'bem' | 'parcial' | 'fingir' | 'desviar';
+
+export interface Order {
+  id: string;
+  decree: Decree;
+  responsibleId: NpcId | null;
+  issuedAtMin: number;
+  status: 'aguardando' | 'executada' | 'sem_responsavel';
+  mode?: OrderMode;
+  skimPct?: number;
+  relato?: string;
+  pensamento?: string;
+}
+
+export interface Alert { timeMin: number; text: string }
+
+export interface ScheduledEvent { atMin: number; kind: 'encontrado_morto'; npcId: NpcId }
+
+export interface EconomyState {
+  food: number;
+  wood: number;
+  treasuryReal: number;
+  treasuryDeclared: number;
+  farm: Farm;
+  taxLevel: TaxLevel;
+  taxLevelDeclared: TaxLevel;
+  /** 0..1 — fração de cada cobrança que o cobrador embolsa. */
+  taxSkimPct: number;
+  rationing: boolean;
+  rationAlternate: boolean;
+  rationingDeclared: boolean;
+  buildings: Partial<Record<BuildingId, Construction>>;
+  crises: ActiveCrisis[];
+  harshWinter: boolean;
+  coldToday: boolean;
+  stage: UnrestStage;
+  stageChangedAtMin: number;
+  lowSinceMin: number | null;
+  revoltSinceMin: number | null;
+  banquetUntilMin: number;
+  banquetFactor: number;
+  wagesToday: Record<NpcId, number>;
+  deliveries: { arrivesAtMin: number; food: number }[];
+  ledger: LedgerEntry[];
+  orders: Order[];
+  alerts: Alert[];
+  scheduled: ScheduledEvent[];
+  lastHourTick: number;
+  gameOver: { reason: string; timeMin: number } | null;
+}

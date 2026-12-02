@@ -1,5 +1,6 @@
 import { progressTask, startTask } from './actions/execute';
 import { createBackgroundCast, MIND_CAST, type CastEntry } from './cast';
+import { createEconomy, stepEconomy } from './economy/index';
 import { createDefaultMap } from './map';
 import { createRng } from './rng';
 import { chooseRoutineTask, isCriticalHunger, updateNeeds } from './routine';
@@ -30,6 +31,8 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
     memories: [],
     relations: {},
     task: null,
+    satisfacao: 60,
+    lealdadeRei: c.role === 'soldado' || c.id === 'capitao_guarda' ? 60 : undefined,
     mind: withMind
       ? {
           persona: c.persona ?? '',
@@ -70,6 +73,7 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
     bubbles: [],
     rngState: rng.state(),
     nextId: 1,
+    economy: createEconomy(),
   };
 }
 
@@ -99,4 +103,5 @@ export function stepWorld(world: World, simDtMs: number): void {
     for (const npc of Object.values(world.npcs)) if (npc.alive) stepNpc(world, npc, dt);
   }
   world.bubbles = world.bubbles.filter((b) => b.untilSimMs > world.clock.simMs);
+  stepEconomy(world);
 }

@@ -1,3 +1,4 @@
+import type { EconomyState } from './economy/types';
 import type { GameMap } from './map';
 
 export type { GameMap };
@@ -81,6 +82,16 @@ export interface Npc {
   mind: MindState | null;
   /** Quando participou da última conversa (sim ms); usado no intervalo entre conversas. */
   lastConversationSimMs?: number;
+  /** 0..100 — satisfação com a vida no reino. */
+  satisfacao: number;
+  /** Só soldados e a capitã: lealdade ao rei (cai sem soldo). */
+  lealdadeRei?: number;
+  /** Desde quando está com fome em 100 (min de jogo). */
+  starvingSinceMin?: number;
+  /** Quando soube de alguém morrendo de fome (min de jogo). */
+  heardStarvationAtMin?: number;
+  /** Última memória de "Não havia comida" (evita spam). */
+  lastNoFoodMemoryMin?: number;
 }
 
 export type Visibility = 'publico' | 'discreto' | 'secreto';
@@ -113,4 +124,5 @@ export interface World {
   bubbles: SpeechBubble[];
   rngState: number;
   nextId: number;
+  economy: EconomyState;
 }
