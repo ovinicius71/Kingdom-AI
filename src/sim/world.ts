@@ -1,5 +1,6 @@
 import { progressTask, startTask } from './actions/execute';
 import { createBackgroundCast, MIND_CAST, type CastEntry } from './cast';
+import { seasonOf } from './economy/calendar';
 import { createEconomy, stepEconomy } from './economy/index';
 import { createDefaultMap } from './map';
 import { createRng } from './rng';
@@ -78,7 +79,7 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
 }
 
 function stepNpc(world: World, npc: Npc, dt: number): void {
-  updateNeeds(npc, dt);
+  updateNeeds(npc, dt, world.economy.coldToday && seasonOf(world) === 'inverno' ? 0.5 : 1);
 
   if (isCriticalHunger(npc) && npc.task?.action.tipo !== 'comer') {
     if (npc.task?.fromPlan && npc.mind) npc.mind.plan.unshift(npc.task.action);

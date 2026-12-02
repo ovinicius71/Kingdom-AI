@@ -16,11 +16,12 @@ export function isResting(npc: Npc): boolean {
   return npc.task?.action.tipo === 'descansar' && npc.task.phase === 'performing';
 }
 
-export function updateNeeds(npc: Npc, simDtMs: number): void {
+/** restGainFactor < 1 quando a casa está fria (inverno sem lenha). */
+export function updateNeeds(npc: Npc, simDtMs: number, restGainFactor = 1): void {
   const hours = simDtMs / GAME_MS_PER_HOUR;
   npc.needs.fome = clamp(npc.needs.fome + HUNGER_PER_GAME_HOUR * hours);
   npc.needs.energia = clamp(
-    npc.needs.energia + (isResting(npc) ? ENERGY_GAIN_SLEEPING_PER_GAME_HOUR : -ENERGY_LOSS_PER_GAME_HOUR) * hours,
+    npc.needs.energia + (isResting(npc) ? ENERGY_GAIN_SLEEPING_PER_GAME_HOUR * restGainFactor : -ENERGY_LOSS_PER_GAME_HOUR) * hours,
   );
 }
 

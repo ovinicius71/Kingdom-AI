@@ -1,4 +1,5 @@
 import { hourOfDay } from '../clock';
+import { eatFromGranary } from '../economy/stock';
 import { emitEvent } from '../events';
 import { adjustRelation, getRelation } from '../relations';
 import { withRng } from '../rng';
@@ -53,14 +54,13 @@ const routineDefs: ActionDef[] = [
   },
   {
     tipo: 'comer',
-    descricao: 'comer (no mercado custa 1 de ouro; em casa é de graça)',
+    descricao: 'comer do celeiro do reino (no mercado custa 1 de ouro; em casa é de graça)',
     params: [{ ...LOCAL, required: false }],
     durationMs: 10_000,
     routine: true,
     destination: (w, a, p) => toLocation(w, { local: p.local ?? a.home }),
-    execute: (_w, a, p) => {
-      a.needs.fome = 0;
-      if (p.local === 'mercado' && a.purse >= 1) a.purse -= 1;
+    execute: (w, a, p) => {
+      eatFromGranary(w, a, p.local === 'mercado');
     },
   },
   {

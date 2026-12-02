@@ -1,5 +1,6 @@
 import { gameMinutes } from '../clock';
 import type { World } from '../types';
+import { checkStarvation, dailyStock, hourlyWood } from './stock';
 import type { EconomyState } from './types';
 
 export function createEconomy(): EconomyState {
@@ -41,6 +42,10 @@ const extraHourly: HourlyFn[] = [];
 
 /** Uma hora de jogo: subsistemas horários e, nas horas 6/12/18, os diários. */
 function runHour(world: World, hour: number): void {
+  const h = hour % 24;
+  hourlyWood(world);
+  for (const n of Object.values(world.npcs)) checkStarvation(world, n);
+  if (h === 6) dailyStock(world);
   for (const fn of extraHourly) fn(world, hour);
 }
 

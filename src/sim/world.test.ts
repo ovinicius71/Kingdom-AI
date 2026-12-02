@@ -80,7 +80,7 @@ test('fome crítica interrompe tarefa do plano e devolve a ação ao plano', () 
 
 test('comer leva 30 min de jogo e zera a fome', () => {
   const w = createWorld(1);
-  const n = w.npcs.padeira;
+  const n = w.npcs.ferreiro; // a padeira não paga a si mesma
   n.needs.fome = 70;
   n.task = null;
   n.pos = { ...w.map.locations.mercado.entry };
