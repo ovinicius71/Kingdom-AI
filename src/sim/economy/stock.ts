@@ -26,6 +26,7 @@ export function eatFromGranary(world: World, npc: Npc, atMarket: boolean): boole
   const need = (npc.needs.fome / 100) * (ration ? 0.5 : 1);
   const now = gameMinutes(world.clock);
   if (need > 0 && eco.food < need) {
+    npc.lastFailedMealMin = now;
     if (npc.lastNoFoodMemoryMin === undefined || now - npc.lastNoFoodMemoryMin >= MEAL_NO_FOOD_MEMORY_COOLDOWN_MIN) {
       npc.lastNoFoodMemoryMin = now;
       addMemory(world, npc, { timeMin: now, text: 'Não havia comida', importance: 4, source: 'vivido' });
@@ -33,6 +34,7 @@ export function eatFromGranary(world: World, npc: Npc, atMarket: boolean): boole
     return false;
   }
   eco.food -= need;
+  npc.lastFailedMealMin = undefined;
   npc.needs.fome = ration ? npc.needs.fome / 2 : 0;
   if (atMarket && npc.purse >= 1) {
     const padeira = world.npcs.padeira;

@@ -72,7 +72,7 @@ test('comprar comida: fingir não gasta de verdade nem entrega; desviar 30 entre
   expect(w.npcs.aldric.purse).toBe(aldric + 30);
   expect(w.economy.deliveries.at(-1)!.food).toBe(35);
   expect(w.economy.skimmedBy.aldric).toBe(30);
-  expect(w.events.at(-1)).toMatchObject({ kind: 'desvio', visibility: 'secreto', actorId: 'aldric' });
+  expect(w.events.at(-1)).toMatchObject({ kind: 'desvio', visibility: 'discreto', actorId: 'aldric' });
 });
 
 test('preço da comida: 2, inverno 4, inverno com mercadores atrasados 5', () => {

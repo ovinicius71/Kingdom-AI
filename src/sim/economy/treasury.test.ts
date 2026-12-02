@@ -32,7 +32,7 @@ test('impostos médios: 20% do salário; com desvio de 50% o tesoureiro embolsa 
   expect(w.economy.treasuryDeclared).toBe(302);
   expect(w.npcs.aldric.purse).toBe(aldric + 1);
   expect(w.economy.ledger.at(-1)).toMatchObject({ descricao: 'Impostos do dia', declarado: 2, real: 1 });
-  expect(w.events.at(-1)).toMatchObject({ kind: 'desvio', visibility: 'secreto', actorId: 'aldric' });
+  expect(w.events.at(-1)).toMatchObject({ kind: 'desvio', visibility: 'discreto', actorId: 'aldric' });
   expect(w.economy.wagesToday).toEqual({});
 });
 

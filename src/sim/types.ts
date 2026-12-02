@@ -92,6 +92,8 @@ export interface Npc {
   heardStarvationAtMin?: number;
   /** Última memória de "Não havia comida" (evita spam). */
   lastNoFoodMemoryMin?: number;
+  /** Última tentativa de comer que falhou (celeiro vazio). */
+  lastFailedMealMin?: number;
 }
 
 export type Visibility = 'publico' | 'discreto' | 'secreto';

@@ -4,7 +4,7 @@ import { seasonOf } from './economy/calendar';
 import { createEconomy, stepEconomy } from './economy/index';
 import { createDefaultMap } from './map';
 import { createRng } from './rng';
-import { chooseRoutineTask, isCriticalHunger, updateNeeds } from './routine';
+import { chooseRoutineTask, isCriticalHunger, recentlyFailedMeal, updateNeeds } from './routine';
 import type { Npc, World } from './types';
 
 export const SIM_STEP_MS = 100;
@@ -81,7 +81,7 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
 function stepNpc(world: World, npc: Npc, dt: number): void {
   updateNeeds(npc, dt, world.economy.coldToday && seasonOf(world) === 'inverno' ? 0.5 : 1);
 
-  if (isCriticalHunger(npc) && npc.task?.action.tipo !== 'comer') {
+  if (isCriticalHunger(npc) && npc.task?.action.tipo !== 'comer' && !recentlyFailedMeal(world, npc)) {
     if (npc.task?.fromPlan && npc.mind) npc.mind.plan.unshift(npc.task.action);
     startTask(world, npc, chooseRoutineTask(world, npc), false);
   }

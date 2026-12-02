@@ -131,7 +131,8 @@ const canAssassinate = (a: Npc) => a.traits.coragem >= 50 && a.traits.honestidad
 function validVictim(a: Npc, t: Npc | undefined): boolean {
   if (!t?.alive || t.id === a.id) return false;
   const af = a.relations[t.id]?.afinidade ?? 0;
-  return af <= -50 || (a.traits.ambicao >= 80 && t.mind !== null && af <= -20);
+  // < −20: as relações iniciais são sorteadas entre −20 e 20, então ninguém começa apto
+  return af <= -50 || (a.traits.ambicao >= 80 && t.mind !== null && af < -20);
 }
 
 const socialDefs: ActionDef[] = [

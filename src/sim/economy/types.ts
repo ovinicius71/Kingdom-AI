@@ -49,7 +49,7 @@ export interface Order {
   decree: Decree;
   responsibleId: NpcId | null;
   issuedAtMin: number;
-  status: 'aguardando' | 'executada' | 'sem_responsavel';
+  status: 'aguardando' | 'executada' | 'sem_responsavel' | 'cancelada';
   mode?: OrderMode;
   skimPct?: number;
   relato?: string;

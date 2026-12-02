@@ -63,21 +63,48 @@ export function describeDecree(d: Decree): string {
 }
 
 /** Erro em pt-BR se o rei (com o que ele sabe) não pode pagar ou fazer isto; senão null. */
+/** Kinds em que um decreto novo substitui o anterior ainda sem resposta. */
+const SUPERSEDES: DecreeKind[] = ['impostos', 'racionamento', 'cultura'];
+
+/** O que as ordens ainda sem resposta já comprometeram (ouro, madeira, comida). */
+function pendingCosts(world: World): { gold: number; wood: number; food: number } {
+  const c = { gold: 0, wood: 0, food: 0 };
+  for (const o of world.economy.orders) {
+    if (o.status !== 'aguardando') continue;
+    const d = o.decree;
+    if (d.kind === 'comprar_comida') c.gold += d.verba;
+    if (d.kind === 'construir') {
+      c.gold += BUILDINGS[d.building].ouro;
+      c.wood += BUILDINGS[d.building].madeira;
+    }
+    if (d.kind === 'banquete') {
+      c.gold += BANQUET_GOLD;
+      c.food += BANQUET_FOOD;
+    }
+  }
+  return c;
+}
+
 function decreeError(world: World, d: Decree): string | null {
   const eco = world.economy;
+  const pend = pendingCosts(world);
+  const gold = eco.treasuryDeclared - pend.gold;
+  const wood = eco.wood - pend.wood;
+  const food = eco.food - pend.food;
   if (d.kind === 'comprar_comida') {
     if (!Number.isFinite(d.verba) || d.verba <= 0) return 'Informe uma verba maior que zero.';
-    if (eco.treasuryDeclared < d.verba) return `O tesouro não tem ${d.verba} de ouro.`;
+    if (gold < d.verba) return `O tesouro não tem ${d.verba} de ouro livre (contando as ordens ainda não cumpridas).`;
   }
   if (d.kind === 'construir') {
     const def = BUILDINGS[d.building];
-    if (eco.buildings[d.building]) return `${def.nome} já existe ou está em obra.`;
-    if (eco.treasuryDeclared < def.ouro) return `Falta ouro: ${def.nome} custa ${def.ouro}.`;
-    if (eco.wood < def.madeira) return `Falta madeira: ${def.nome} precisa de ${def.madeira}.`;
+    const ordered = eco.orders.some((o) => o.status === 'aguardando' && o.decree.kind === 'construir' && o.decree.building === d.building);
+    if (eco.buildings[d.building] || ordered) return `${def.nome} já existe, está em obra ou já foi mandado construir.`;
+    if (gold < def.ouro) return `Falta ouro: ${def.nome} custa ${def.ouro}.`;
+    if (wood < def.madeira) return `Falta madeira: ${def.nome} precisa de ${def.madeira}.`;
   }
   if (d.kind === 'banquete') {
-    if (eco.food < BANQUET_FOOD) return `Falta comida: o banquete gasta ${BANQUET_FOOD}.`;
-    if (eco.treasuryDeclared < BANQUET_GOLD) return `Falta ouro: o banquete custa ${BANQUET_GOLD}.`;
+    if (food < BANQUET_FOOD) return `Falta comida: o banquete gasta ${BANQUET_FOOD}.`;
+    if (gold < BANQUET_GOLD) return `Falta ouro: o banquete custa ${BANQUET_GOLD}.`;
   }
   return null;
 }
@@ -94,6 +121,9 @@ export function issueDecree(world: World, d: Decree): { ok: true; order: Order }
     issuedAtMin: gameMinutes(world.clock),
     status: resp ? 'aguardando' : 'sem_responsavel',
   };
+  if (SUPERSEDES.includes(d.kind)) {
+    for (const o of eco.orders) if (o.status === 'aguardando' && o.decree.kind === d.kind) o.status = 'cancelada';
+  }
   if (d.kind === 'impostos') eco.taxLevelDeclared = d.level;
   if (d.kind === 'racionamento') eco.rationingDeclared = d.on;
   eco.orders.push(order);
@@ -126,6 +156,7 @@ export interface OrderDecision { modo: OrderMode; percentual: number; relato: st
 
 /** Aplica como o responsável decidiu executar a ordem (a IA só escolhe o modo e o percentual). */
 export function applyOrderDecision(world: World, order: Order, dec: OrderDecision): void {
+  if (order.status !== 'aguardando') return; // substituída, já executada ou sem responsável
   const eco = world.economy;
   const resp = order.responsibleId ? world.npcs[order.responsibleId] : undefined;
   const modo = dec.modo;

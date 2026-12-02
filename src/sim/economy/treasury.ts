@@ -36,7 +36,7 @@ export function pocket(world: World, npc: Npc, amount: number, what: string): vo
     kind: 'desvio',
     actorId: npc.id,
     pos: { ...npc.pos },
-    visibility: 'secreto',
+    visibility: 'discreto',
     importance: 6,
     description: `${npc.name} embolsou ${amount.toFixed(1)} de ouro ${what}`,
   });

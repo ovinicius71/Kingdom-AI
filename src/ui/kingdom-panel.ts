@@ -8,7 +8,7 @@ import { formatGameMinutes } from '../sim/clock';
 import type { World } from '../sim/types';
 
 const STAGE_NAMES: Record<UnrestStage, string> = { calmo: 'calmo', agitacao: 'agitado', protesto: 'em protesto', revolta: 'em revolta' };
-const ORDER_STATUS = { aguardando: 'aguardando resposta', executada: 'feito (segundo o responsável)', sem_responsavel: 'sem responsável' } as const;
+const ORDER_STATUS = { aguardando: 'aguardando resposta', executada: 'feito (segundo o responsável)', sem_responsavel: 'sem responsável', cancelada: 'substituída por um decreto mais novo' } as const;
 
 export interface KingdomView {
   estacao: string;
