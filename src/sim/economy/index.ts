@@ -3,6 +3,7 @@ import type { World } from '../types';
 import { hourlyBuildings } from './buildings';
 import { dailyCrisisRoll, hourlyCrises, rollHarshWinter } from './crises';
 import { dailyFarm, hourlyFarm } from './farm';
+import { hourlyDeliveries } from './orders';
 import { hourlySatisfaction } from './satisfaction';
 import { checkStarvation, dailyStock, hourlyWood } from './stock';
 import { collectTaxes, payGuard } from './treasury';
@@ -37,6 +38,7 @@ export function createEconomy(): EconomyState {
     orders: [],
     alerts: [],
     scheduled: [],
+    skimmedBy: {},
     lastHourTick: 6,
     gameOver: null,
   };
@@ -52,6 +54,7 @@ function runHour(world: World, hour: number): void {
   hourlyFarm(world);
   hourlyBuildings(world);
   hourlyCrises(world);
+  hourlyDeliveries(world);
   for (const n of Object.values(world.npcs)) checkStarvation(world, n);
   hourlySatisfaction(world);
   if (h === 6) {

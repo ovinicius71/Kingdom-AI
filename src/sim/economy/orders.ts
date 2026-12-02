@@ -1,5 +1,13 @@
+import { gameMinutes } from '../clock';
+import { adjustRelation } from '../relations';
 import type { Npc, NpcId, World } from '../types';
-import type { DecreeKind } from './types';
+import { addAlert } from './alerts';
+import { BUILDINGS, startConstruction } from './buildings';
+import { seasonOf } from './calendar';
+import { crisisActive } from './crises';
+import { repress } from './satisfaction';
+import { pocket, spend } from './treasury';
+import type { Decree, DecreeKind, Order, OrderMode, TaxLevel } from './types';
 
 /** Quem executa cada tipo de decreto. */
 export const RESPONSIBLE: Record<DecreeKind, NpcId> = {
@@ -12,10 +20,189 @@ export const RESPONSIBLE: Record<DecreeKind, NpcId> = {
   reprimir: 'capitao_guarda',
 };
 
+export const BANQUET_FOOD = 40;
+export const BANQUET_GOLD = 60;
+export const BANQUET_MIN = 2 * 1440;
+export const DELIVERY_MIN = 12 * 60;
+export const DELIVERY_LATE_MIN = 36 * 60;
+export const MAX_ORDERS = 50;
+
 /** O titular vivo; senão o chanceler vivo; senão ninguém. */
 export function responsibleFor(world: World, kind: DecreeKind): Npc | null {
   const titular = world.npcs[RESPONSIBLE[kind]];
   if (titular?.alive) return titular;
   const chanceler = world.npcs.chanceler;
   return chanceler?.alive ? chanceler : null;
+}
+
+export function foodPrice(world: World): number {
+  if (seasonOf(world) !== 'inverno') return 2;
+  return crisisActive(world, 'mercadores_atrasados') ? 5 : 4;
+}
+
+const TAX_NAMES: Record<TaxLevel, string> = { baixo: 'baixos', medio: 'médios', alto: 'altos' };
+const CROP_NAMES = { trigo: 'trigo', cevada: 'cevada', nabo: 'nabo' } as const;
+
+export function describeDecree(d: Decree): string {
+  switch (d.kind) {
+    case 'impostos':
+      return `Impostos ${TAX_NAMES[d.level]}`;
+    case 'cultura':
+      return `Plantar ${CROP_NAMES[d.crop]} no próximo plantio`;
+    case 'racionamento':
+      return d.on ? 'Racionar a comida' : 'Acabar com o racionamento';
+    case 'comprar_comida':
+      return `Comprar comida (${d.verba} de ouro)`;
+    case 'construir':
+      return `Construir ${BUILDINGS[d.building].nome}`;
+    case 'reprimir':
+      return 'Reprimir os protestos';
+    case 'banquete':
+      return 'Dar um banquete';
+  }
+}
+
+/** Erro em pt-BR se o rei (com o que ele sabe) não pode pagar ou fazer isto; senão null. */
+function decreeError(world: World, d: Decree): string | null {
+  const eco = world.economy;
+  if (d.kind === 'comprar_comida') {
+    if (!Number.isFinite(d.verba) || d.verba <= 0) return 'Informe uma verba maior que zero.';
+    if (eco.treasuryDeclared < d.verba) return `O tesouro não tem ${d.verba} de ouro.`;
+  }
+  if (d.kind === 'construir') {
+    const def = BUILDINGS[d.building];
+    if (eco.buildings[d.building]) return `${def.nome} já existe ou está em obra.`;
+    if (eco.treasuryDeclared < def.ouro) return `Falta ouro: ${def.nome} custa ${def.ouro}.`;
+    if (eco.wood < def.madeira) return `Falta madeira: ${def.nome} precisa de ${def.madeira}.`;
+  }
+  if (d.kind === 'banquete') {
+    if (eco.food < BANQUET_FOOD) return `Falta comida: o banquete gasta ${BANQUET_FOOD}.`;
+    if (eco.treasuryDeclared < BANQUET_GOLD) return `Falta ouro: o banquete custa ${BANQUET_GOLD}.`;
+  }
+  return null;
+}
+
+export function issueDecree(world: World, d: Decree): { ok: true; order: Order } | { ok: false; error: string } {
+  const error = decreeError(world, d);
+  if (error) return { ok: false, error };
+  const eco = world.economy;
+  const resp = responsibleFor(world, d.kind);
+  const order: Order = {
+    id: `o${world.nextId++}`,
+    decree: d,
+    responsibleId: resp?.id ?? null,
+    issuedAtMin: gameMinutes(world.clock),
+    status: resp ? 'aguardando' : 'sem_responsavel',
+  };
+  if (d.kind === 'impostos') eco.taxLevelDeclared = d.level;
+  if (d.kind === 'racionamento') eco.rationingDeclared = d.on;
+  eco.orders.push(order);
+  if (eco.orders.length > MAX_ORDERS) eco.orders.splice(0, eco.orders.length - MAX_ORDERS);
+  if (!resp) addAlert(world, `Ninguém para executar: ${describeDecree(d)}`);
+  return { ok: true, order };
+}
+
+/** Ordens aguardando cujo responsável morreu passam para o substituto (ou ficam sem responsável). */
+export function reassignOrphanOrders(world: World): void {
+  for (const o of world.economy.orders) {
+    if (o.status !== 'aguardando') continue;
+    if (o.responsibleId && world.npcs[o.responsibleId]?.alive) continue;
+    const r = responsibleFor(world, o.decree.kind);
+    if (r) o.responsibleId = r.id;
+    else {
+      o.responsibleId = null;
+      o.status = 'sem_responsavel';
+      addAlert(world, `Ninguém para executar: ${describeDecree(o.decree)}`);
+    }
+  }
+}
+
+const LEVELS: TaxLevel[] = ['baixo', 'medio', 'alto'];
+function partialLevel(from: TaxLevel, to: TaxLevel): TaxLevel {
+  return Math.abs(LEVELS.indexOf(from) - LEVELS.indexOf(to)) > 1 ? 'medio' : to;
+}
+
+export interface OrderDecision { modo: OrderMode; percentual: number; relato: string; pensamento: string }
+
+/** Aplica como o responsável decidiu executar a ordem (a IA só escolhe o modo e o percentual). */
+export function applyOrderDecision(world: World, order: Order, dec: OrderDecision): void {
+  const eco = world.economy;
+  const resp = order.responsibleId ? world.npcs[order.responsibleId] : undefined;
+  const modo = dec.modo;
+  const p = Math.max(0, Math.min(100, dec.percentual)) / 100;
+  const d = order.decree;
+  const now = gameMinutes(world.clock);
+
+  switch (d.kind) {
+    case 'impostos':
+      if (modo === 'bem') Object.assign(eco, { taxLevel: d.level, taxSkimPct: 0 });
+      else if (modo === 'parcial') Object.assign(eco, { taxLevel: partialLevel(eco.taxLevel, d.level), taxSkimPct: 0 });
+      else if (modo === 'desviar') Object.assign(eco, { taxLevel: d.level, taxSkimPct: p });
+      break;
+    case 'cultura':
+      if (modo === 'bem' || modo === 'parcial') eco.farm.nextCrop = d.crop;
+      break;
+    case 'racionamento':
+      if (modo === 'bem') Object.assign(eco, { rationing: d.on, rationAlternate: false });
+      else if (modo === 'parcial') Object.assign(eco, { rationing: d.on, rationAlternate: d.on });
+      break;
+    case 'comprar_comida': {
+      const price = foodPrice(world);
+      const delay = crisisActive(world, 'mercadores_atrasados') ? DELIVERY_LATE_MIN : DELIVERY_MIN;
+      const real = modo === 'bem' || modo === 'desviar' ? d.verba : modo === 'parcial' ? d.verba / 2 : 0;
+      if (!spend(world, 'Compra de comida', d.verba, real)) {
+        addAlert(world, 'O tesouro não tinha ouro para a compra de comida');
+        break;
+      }
+      const bought = modo === 'bem' ? d.verba : modo === 'parcial' ? d.verba / 2 : modo === 'desviar' ? d.verba * (1 - p) : 0;
+      if (modo === 'desviar' && resp) pocket(world, resp, d.verba * p, 'da compra de comida');
+      const food = Math.floor(bought / price);
+      if (food > 0) eco.deliveries.push({ arrivesAtMin: now + delay, food });
+      break;
+    }
+    case 'construir': {
+      const def = BUILDINGS[d.building];
+      if (modo === 'fingir') {
+        spend(world, `Obra: ${def.nome}`, def.ouro, 0);
+        break;
+      }
+      if (!spend(world, `Obra: ${def.nome}`, def.ouro, def.ouro)) {
+        addAlert(world, `O tesouro não tinha ouro para ${def.nome}`);
+        break;
+      }
+      if (modo === 'desviar' && resp) pocket(world, resp, def.ouro * p, `da obra (${def.nome})`);
+      startConstruction(world, d.building, modo === 'desviar' ? 1 - p : 1, modo === 'parcial' ? 2 : 1);
+      break;
+    }
+    case 'reprimir':
+      if (modo === 'bem') repress(world, 1);
+      else if (modo === 'parcial') repress(world, 0.5);
+      break;
+    case 'banquete':
+      if (modo === 'fingir') break;
+      if (!spend(world, 'Banquete', BANQUET_GOLD, BANQUET_GOLD)) {
+        addAlert(world, 'O tesouro não tinha ouro para o banquete');
+        break;
+      }
+      eco.food = Math.max(0, eco.food - BANQUET_FOOD);
+      eco.banquetUntilMin = now + BANQUET_MIN;
+      eco.banquetFactor = modo === 'parcial' ? 0.5 : 1;
+      if (modo === 'desviar' && resp) pocket(world, resp, BANQUET_GOLD * p, 'do banquete');
+      for (const n of Object.values(world.npcs)) if (n.alive && n.mind) adjustRelation(n, 'rei', { afinidade: 5 * eco.banquetFactor });
+      break;
+  }
+
+  Object.assign(order, { status: 'executada', mode: modo, skimPct: modo === 'desviar' ? p * 100 : 0, relato: dec.relato, pensamento: dec.pensamento });
+}
+
+/** Uma hora: entregas de comida que chegaram vão para o celeiro. */
+export function hourlyDeliveries(world: World): void {
+  const eco = world.economy;
+  const now = gameMinutes(world.clock);
+  const due = eco.deliveries.filter((d) => d.arrivesAtMin <= now);
+  if (!due.length) return;
+  eco.deliveries = eco.deliveries.filter((d) => d.arrivesAtMin > now);
+  const food = due.reduce((a, d) => a + d.food, 0);
+  eco.food += food;
+  addAlert(world, `Chegou a comida comprada: +${food}`);
 }

@@ -27,6 +27,21 @@ export function spend(world: World, descricao: string, declarado: number, real: 
   return true;
 }
 
+/** O responsável embolsa ouro: vai para a bolsa dele e gera um evento secreto (só ele sabe, salvo testemunhas). */
+export function pocket(world: World, npc: Npc, amount: number, what: string): void {
+  if (amount <= 0) return;
+  npc.purse += amount;
+  world.economy.skimmedBy[npc.id] = (world.economy.skimmedBy[npc.id] ?? 0) + amount;
+  emitEvent(world, {
+    kind: 'desvio',
+    actorId: npc.id,
+    pos: { ...npc.pos },
+    visibility: 'secreto',
+    importance: 6,
+    description: `${npc.name} embolsou ${amount.toFixed(1)} de ouro ${what}`,
+  });
+}
+
 export function payWage(world: World, npc: Npc): void {
   npc.purse += WAGE;
   world.economy.wagesToday[npc.id] = (world.economy.wagesToday[npc.id] ?? 0) + WAGE;
@@ -57,17 +72,7 @@ export function collectTaxes(world: World): void {
   eco.treasuryReal += total - skim;
   eco.treasuryDeclared += total;
   addLedger(world, 'Impostos do dia', total, total - skim);
-  if (skim > 0) {
-    collector.purse += skim;
-    emitEvent(world, {
-      kind: 'desvio',
-      actorId: collector.id,
-      pos: { ...collector.pos },
-      visibility: 'secreto',
-      importance: 6,
-      description: `${collector.name} embolsou ${skim.toFixed(1)} de ouro dos impostos`,
-    });
-  }
+  if (skim > 0) pocket(world, collector, skim, 'dos impostos');
 }
 
 /** 06:00: paga o soldo. Sem soldo, a lealdade cai; abaixo de 20, o soldado deserta. */

@@ -90,6 +90,8 @@ export interface EconomyState {
   alerts: Alert[];
   scheduled: ScheduledEvent[];
   lastComplaintMin?: number;
+  /** Quanto cada NPC já embolsou (verdade; só o observador vê). */
+  skimmedBy: Record<NpcId, number>;
   lastHourTick: number;
   gameOver: { reason: string; timeMin: number } | null;
 }
