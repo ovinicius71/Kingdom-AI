@@ -147,7 +147,7 @@ function selectEverywhere(id: string): void {
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  backgroundColor: '#000000',
+  backgroundColor: '#0d1424',
   pixelArt: true,
   scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
   scene,

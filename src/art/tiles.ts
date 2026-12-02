@@ -116,7 +116,7 @@ T8('chapel_door', ['ss....ss', 's.nnnn.s', '.nnnnnn.', '.nnNnnn.', '.nnNnyn.', '
 // ============ Reino IA: tiles do jogo no mesmo estilo ============
 // (desenhados sólidos; os com prefixo de material recebem a TEXTURA NOITE abaixo)
 // campos: mudam com a lavoura
-T8('field_plowed', ['PPPPPPPP', '........', 'PPPPPPPP', '........', 'PPPPPPPP', '........', 'PPPPPPPP', '........']);
+T8('field_plowed', ['nnnnnnnn', '........', 'NNNN.NNN', '........', 'nnnnnnnn', '........', 'NN.NNNNN', '........']);
 T8('field_sprout', TILES.field);
 T8('field_grown', ['.c.c.c.c', '.c.c.c.c', 'cccccccc', 'PPPPPPPP', '.c.c.c.c', '.c.c.c.c', 'cccccccc', 'PPPPPPPP']);
 T8('field_ripe', ['.y.y.y.y', 'yyyyyyyy', '.n.n.n.n', 'PPPPPPPP', '.y.y.y.y', 'yyyyyyyy', '.n.n.n.n', 'PPPPPPPP']);

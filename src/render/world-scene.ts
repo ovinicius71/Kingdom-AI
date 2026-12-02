@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { buildMapGrid, INDOOR_KINDS, isHiddenIndoors, visualSignature, type BuildingMode } from '../art/layout';
 import { PAL } from '../art/palette';
-import { rasterGrid, rasterSprite, rasterTile, type Bitmap } from '../art/raster';
+import { rasterGrid, rasterSprite, type Bitmap } from '../art/raster';
 import { textLabel } from '../art/text';
 import type { Npc, NpcId, World } from '../sim/types';
 import { shortName } from './labels';
@@ -43,6 +43,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Cria (ou reaproveita) uma textura de canvas a partir de um bitmap. */
   private putTexture(key: string, b: Bitmap, background?: string): void {
+    if (!b.width || !b.height) return; // ex.: nome sem nenhuma letra desenhável
     const w = b.width + (background ? 2 : 0);
     const h = b.height + (background ? 2 : 0);
     let tex = this.textures.exists(key) ? (this.textures.get(key) as Phaser.Textures.CanvasTexture) : null;
@@ -69,11 +70,18 @@ export class WorldScene extends Phaser.Scene {
     const w = world.map.width * TILE;
     const h = world.map.height * TILE;
 
-    this.putTexture('npc-villager', rasterTile('villager'));
-    this.putTexture('npc-villager2', rasterTile('villager2'));
+    // pessoas são figuras sem caixa (o fundo aparece em volta): ciano com mente, cinza sem
+    this.putTexture('npc-villager', rasterSprite('villager'));
+    this.putTexture('npc-villager2', rasterSprite('villager2'));
     this.putTexture('npc-peasant', rasterSprite('peasant'));
     this.redrawBackground();
     this.add.image(0, 0, 'map-bg').setOrigin(0).setScale(ART_SCALE).setDepth(0);
+    // moldura de corda dourada/marrom em volta do mapa (estilo Noite)
+    const gold = Phaser.Display.Color.HexStringToColor(PAL.y).color;
+    const brown = Phaser.Display.Color.HexStringToColor(PAL.N).color;
+    this.add.rectangle(-10, -10, w + 20, h + 20).setOrigin(0).setStrokeStyle(4, gold).setDepth(0);
+    this.add.rectangle(-5, -5, w + 10, h + 10).setOrigin(0).setStrokeStyle(2, brown).setDepth(0);
+    for (const [fx, fy] of [[-10, -10], [w + 10, -10], [-10, h + 10], [w + 10, h + 10]]) this.add.rectangle(fx - 5, fy - 5, 10, 10, gold).setOrigin(0).setDepth(0);
 
     // nomes dos locais grandes, na fonte bitmap
     for (const l of Object.values(world.map.locations)) {
@@ -83,7 +91,7 @@ export class WorldScene extends Phaser.Scene {
       this.add.image(l.rect.x * TILE + 2, l.rect.y * TILE - 6, key).setOrigin(0).setScale(ART_SCALE).setDepth(2).setAlpha(INDOOR_KINDS.includes(l.kind) ? 1 : 0.85);
     }
 
-    this.frame = this.add.rectangle(0, 0, TILE + 4, TILE + 4).setOrigin(0).setStrokeStyle(2, 0xffd54a).setDepth(4).setVisible(false);
+    this.frame = this.add.rectangle(0, 0, TILE + 4, TILE + 4).setOrigin(0).setStrokeStyle(2, Phaser.Display.Color.HexStringToColor(PAL.y).color).setDepth(4).setVisible(false);
     for (const npc of Object.values(world.npcs)) this.sprites.set(npc.id, this.makeSprite(npc));
 
     const cam = this.cameras.main;
