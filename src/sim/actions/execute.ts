@@ -36,6 +36,7 @@ export function validateAction(
   const tipo = typeof raw.tipo === 'string' ? raw.tipo.trim() : '';
   const def = ACTIONS[tipo];
   if (!def) return { ok: false, error: `ação desconhecida: "${String(raw.tipo)}"` };
+  if (def.available && !def.available(world, actor)) return { ok: false, error: `${tipo}: não está disponível agora` };
   const nested = raw.params && typeof raw.params === 'object' ? (raw.params as Record<string, unknown>) : {};
   const src: Record<string, unknown> = { ...nested, ...raw };
   const params: Record<string, string | number> = {};

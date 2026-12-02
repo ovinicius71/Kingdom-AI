@@ -79,6 +79,8 @@ export interface Npc {
   relations: Record<NpcId, Relation>;
   task: ActiveTask | null;
   mind: MindState | null;
+  /** Quando participou da última conversa (sim ms); usado no intervalo entre conversas. */
+  lastConversationSimMs?: number;
 }
 
 export type Visibility = 'publico' | 'discreto' | 'secreto';

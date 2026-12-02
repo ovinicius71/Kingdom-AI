@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
+import { CONVERSATION_COOLDOWN_MS } from './actions/catalog';
 import { progressTask, resolveNpc, startTask, validateAction } from './actions/execute';
 import { getRelation } from './relations';
 import { mkNpc, mkWorld } from './test-helpers';
@@ -174,4 +175,16 @@ test('destinos de local espalham os NPCs dentro do local', () => {
     expect(t.y).toBeGreaterThanOrEqual(r.y);
     expect(t.y).toBeLessThan(r.y + r.h);
   }
+});
+
+test('depois de conversar, os dois ficam um tempo sem puxar outra conversa', () => {
+  startTask(w, a, { tipo: 'conversar_com', params: { alvo: 'padeira', objetivo: 'sondar' } }, true);
+  run(a, 50);
+  expect(a.lastConversationSimMs).toBe(w.clock.simMs);
+  expect(b.lastConversationSimMs).toBe(w.clock.simMs);
+  const again = validateAction(w, a, { tipo: 'conversar_com', alvo: 'chanceler', objetivo: 'oi' });
+  expect(again.ok).toBe(false);
+  expect(validateAction(w, b, { tipo: 'conversar_com', alvo: 'chanceler', objetivo: 'oi' }).ok).toBe(false);
+  w.clock.simMs += CONVERSATION_COOLDOWN_MS + 1;
+  expect(validateAction(w, a, { tipo: 'conversar_com', alvo: 'chanceler', objetivo: 'oi' }).ok).toBe(true);
 });

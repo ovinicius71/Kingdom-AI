@@ -22,6 +22,8 @@ export interface ActionDef {
   destination(world: World, actor: Npc, params: Record<string, string | number>): Destination;
   /** Aplica o efeito ao fim de `performing`. */
   execute(world: World, actor: Npc, params: Record<string, string | number>): void;
+  /** Se false, a ação nem aparece no catálogo do prompt e é rejeitada na validação. */
+  available?(world: World, actor: Npc): boolean;
   /** Checagem extra depois dos parâmetros; devolve a mensagem de erro ou null. */
   validate?(world: World, actor: Npc, params: Record<string, string | number>): string | null;
   /** Se true ao fim da duração, repete mais um bloco de `durationMs`. */
@@ -81,6 +83,9 @@ const routineDefs: ActionDef[] = [
     execute: () => {},
   },
 ];
+
+/** Depois de uma conversa, os dois participantes esperam este tempo (sim ms; 3 min em 1x ≈ 9 h de jogo) para puxar outra. */
+export const CONVERSATION_COOLDOWN_MS = 180_000;
 
 const ALVO: ParamSpec = { name: 'alvo', kind: 'npc', required: true, descricao: 'id da pessoa' };
 const toTarget = (_w: World, _a: Npc, p: Record<string, string | number>): Destination => ({ kind: 'npc', id: String(p.alvo) });
@@ -154,11 +159,12 @@ const socialDefs: ActionDef[] = [
   }),
   {
     tipo: 'conversar_com',
-    descricao: 'ir conversar com alguém com um objetivo (sondar, pedir, combinar, desabafar...)',
+    descricao: 'ir conversar com alguém sobre algo concreto (pedir, contar, combinar, sondar, resolver um conflito)',
     params: [ALVO, { name: 'objetivo', kind: 'text', required: true, descricao: 'o que você quer com a conversa' }],
     durationMs: 0,
     routine: false,
     destination: toTarget,
+    available: (world, actor) => actor.lastConversationSimMs === undefined || world.clock.simMs - actor.lastConversationSimMs >= CONVERSATION_COOLDOWN_MS,
     execute: (world, actor, params) => {
       const target = world.npcs[String(params.alvo)];
       if (!target?.alive || !actor.task) return;
@@ -171,6 +177,8 @@ const socialDefs: ActionDef[] = [
         objetivo: String(params.objetivo ?? ''),
         startedAtSimMs: world.clock.simMs,
       });
+      actor.lastConversationSimMs = world.clock.simMs;
+      target.lastConversationSimMs = world.clock.simMs;
       actor.task.phase = 'waiting';
       actor.task.elapsedMs = 0;
       target.task = {

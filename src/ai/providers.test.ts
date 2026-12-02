@@ -118,3 +118,9 @@ test('config: modo só nuvem e limite por minuto', () => {
   expect(readAiConfig({}).cloudPerMinute).toBe(20);
   expect(readAiConfig({ VITE_CLOUD_PER_MINUTE: '60' }).cloudPerMinute).toBe(60);
 });
+
+test('openrouter: pede o provedor mais barato que aceite todos os parâmetros', async () => {
+  const f = mockFetch({ choices: [{ message: { content: 'x' } }], usage: { prompt_tokens: 1, completion_tokens: 1, cost: 0 } });
+  await new OpenRouterProvider('/api/openrouter', 'm', 0, 0).complete(msgs, 'm', sig());
+  expect(f.lastBody).toMatchObject({ provider: { sort: 'price', require_parameters: true } });
+});

@@ -28,7 +28,7 @@ export function defaultFakeResponder(messages: ChatMessage[]): string {
   ];
   if (ids.length) {
     options.push({ tipo: 'elogiar', alvo: pick(ids) });
-    options.push({ tipo: 'conversar_com', alvo: pick(ids), objetivo: 'saber as novidades' });
+    if (user.includes('- conversar_com(')) options.push({ tipo: 'conversar_com', alvo: pick(ids), objetivo: 'saber as novidades' });
   }
   return JSON.stringify({
     pensamento: '(falso) Vou seguir meu dia e ver no que dá.',

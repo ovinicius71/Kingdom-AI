@@ -94,3 +94,16 @@ test('formato errado → erro com explicação', () => {
 test('lixo → erro', () => {
   expect(parseDecision('não sei', w, w.npcs.aldric)).toEqual({ ok: false, error: 'JSON não encontrado' });
 });
+
+test('conversar_com some do catálogo durante o intervalo entre conversas', () => {
+  const a = w.npcs.aldric;
+  a.lastConversationSimMs = w.clock.simMs;
+  expect(buildThinkMessages(w, a)[1].content).not.toContain('- conversar_com(');
+});
+
+test('prompt pede conversa só com motivo e o exemplo do formato não puxa conversa', () => {
+  const [sys, user] = buildThinkMessages(w, w.npcs.aldric);
+  expect(sys.content).toMatch(/motivo concreto/);
+  const formato = user.content.split('## Formato')[1];
+  expect(formato).not.toContain('conversar_com');
+});

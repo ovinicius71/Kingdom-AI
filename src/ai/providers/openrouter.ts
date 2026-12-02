@@ -14,7 +14,7 @@ export class OpenRouterProvider implements LlmProvider {
     const res = await fetch(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, messages, response_format: { type: 'json_object' }, usage: { include: true }, temperature: 0.9 }),
+      body: JSON.stringify({ model, messages, response_format: { type: 'json_object' }, usage: { include: true }, temperature: 0.9, provider: { sort: 'price', require_parameters: true } }),
       signal,
     });
     if (!res.ok) throw new ProviderError(`OpenRouter respondeu ${res.status}`, res.status);

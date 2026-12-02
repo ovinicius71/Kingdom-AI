@@ -48,6 +48,7 @@ export function buildThinkMessages(world: World, npc: Npc): ChatMessage[] {
     '- Você só sabe o que está nas suas memórias e o que vê agora. Não invente fatos que não viveu.',
     '- Aja de acordo com sua personalidade e seus interesses, inclusive contra o rei, se fizer sentido para você.',
     '- Escolha de 1 a 3 ações do catálogo, na ordem em que vai fazê-las.',
+    '- Só use conversar_com quando tiver um motivo concreto: pedir algo, contar algo que você sabe, combinar um plano ou resolver um conflito. Não puxe conversa à toa.',
     '- Use os ids exatos das pessoas e dos locais.',
     '- Escreva tudo em português do Brasil.',
     '- Responda APENAS com o JSON no formato pedido, sem texto antes ou depois.',
@@ -81,7 +82,9 @@ export function buildThinkMessages(world: World, npc: Npc): ChatMessage[] {
   const plan = mind?.plan.length ? mind.plan.map((a) => `- ${describeAction(world, a)}`) : ['- (nenhum)'];
   if (mind?.intention) plan.unshift(`Intenção: ${mind.intention}`);
 
-  const actions = Object.values(ACTIONS).map((d) => `- ${d.tipo}(${d.params.map((p) => p.name).join(', ')}): ${d.descricao}`);
+  const actions = Object.values(ACTIONS)
+    .filter((d) => !d.available || d.available(world, npc))
+    .map((d) => `- ${d.tipo}(${d.params.map((p) => p.name).join(', ')}): ${d.descricao}`);
   const locais = Object.values(world.map.locations)
     .filter((l) => l.kind !== 'casa' || l.id === npc.home)
     .map((l) => `${l.id}${l.id === npc.home ? ' (sua casa)' : ''}`)
@@ -89,7 +92,7 @@ export function buildThinkMessages(world: World, npc: Npc): ChatMessage[] {
 
   const formato = [
     'Responda com este JSON:',
-    '{"pensamento": "o que você pensa de verdade, em primeira pessoa (privado)", "intencao": "resumo curto do que pretende", "acoes": [{"tipo": "conversar_com", "alvo": "id_da_pessoa", "objetivo": "..."}], "fala": "opcional: algo que você diz em voz alta agora"}',
+    '{"pensamento": "o que você pensa de verdade, em primeira pessoa (privado)", "intencao": "resumo curto do que pretende", "acoes": [{"tipo": "ir_a", "local": "id_do_local"}], "fala": "opcional: algo que você diz em voz alta agora"}',
     'Cada ação tem "tipo" e os parâmetros listados no catálogo como campos do próprio objeto.',
   ];
 
