@@ -1,4 +1,5 @@
 import { gameMinutes } from '../clock';
+import { emitEvent } from '../events';
 import type { World } from '../types';
 import { hourlyBuildings } from './buildings';
 import { dailyCrisisRoll, hourlyCrises, rollHarshWinter } from './crises';
@@ -44,6 +45,20 @@ export function createEconomy(): EconomyState {
   };
 }
 
+/** Eventos agendados (ex.: o corpo de quem foi assassinado é encontrado). */
+function hourlyScheduled(world: World): void {
+  const now = gameMinutes(world.clock);
+  const eco = world.economy;
+  const due = eco.scheduled.filter((s) => s.atMin <= now);
+  if (!due.length) return;
+  eco.scheduled = eco.scheduled.filter((s) => s.atMin > now);
+  for (const s of due) {
+    const n = world.npcs[s.npcId];
+    if (!n) continue;
+    emitEvent(world, { kind: 'encontrado_morto', actorId: n.id, pos: { ...n.pos }, visibility: 'publico', importance: 8, description: `${n.name} foi encontrado morto` });
+  }
+}
+
 type HourlyFn = (world: World, hour: number) => void;
 const extraHourly: HourlyFn[] = [];
 
@@ -55,6 +70,7 @@ function runHour(world: World, hour: number): void {
   hourlyBuildings(world);
   hourlyCrises(world);
   hourlyDeliveries(world);
+  hourlyScheduled(world);
   for (const n of Object.values(world.npcs)) checkStarvation(world, n);
   hourlySatisfaction(world);
   if (h === 6) {

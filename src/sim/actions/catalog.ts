@@ -1,4 +1,4 @@
-import { hourOfDay } from '../clock';
+import { gameMinutes, hourOfDay } from '../clock';
 import { eatFromGranary } from '../economy/stock';
 import { payWage } from '../economy/treasury';
 import { emitEvent } from '../events';
@@ -125,6 +125,15 @@ function social(
   };
 }
 
+/** Coragem e pouca honestidade para sequer cogitar matar alguém. */
+const canAssassinate = (a: Npc) => a.traits.coragem >= 50 && a.traits.honestidade <= 50;
+/** Ódio declarado, ou ambição grande contra alguém da corte de quem não gosta. */
+function validVictim(a: Npc, t: Npc | undefined): boolean {
+  if (!t?.alive || t.id === a.id) return false;
+  const af = a.relations[t.id]?.afinidade ?? 0;
+  return af <= -50 || (a.traits.ambicao >= 80 && t.mind !== null && af <= -20);
+}
+
 const socialDefs: ActionDef[] = [
   social('elogiar', 'elogiar alguém', 'elogiou', 'publico', 2, (_w, a, t) => {
     adjustRelation(t, a.id, { afinidade: t.traits.vaidade > 60 ? 8 : 5 });
@@ -194,4 +203,23 @@ const socialDefs: ActionDef[] = [
   },
 ];
 
-export const ACTIONS: Record<string, ActionDef> = Object.fromEntries([...routineDefs, ...socialDefs].map((d) => [d.tipo, d]));
+const assassinar: ActionDef = {
+  tipo: 'assassinar',
+  descricao: 'matar alguém em segredo (traição: se for descoberto, a punição é a morte)',
+  params: [ALVO],
+  durationMs: 2000,
+  routine: false,
+  destination: toTarget,
+  available: (w, a) => canAssassinate(a) && Object.values(w.npcs).some((t) => validVictim(a, t)),
+  validate: (w, a, p) => (validVictim(a, w.npcs[String(p.alvo)]) ? null : 'você não tem motivo para matar essa pessoa'),
+  execute: (w, a, p) => {
+    const t = w.npcs[String(p.alvo)];
+    if (!t?.alive) return;
+    t.alive = false;
+    t.task = null;
+    emitEvent(w, { kind: 'assassinato', actorId: a.id, targetId: t.id, pos: { ...t.pos }, visibility: 'discreto', importance: 10, description: `${a.name} matou ${t.name}` });
+    w.economy.scheduled.push({ atMin: gameMinutes(w.clock) + 60, kind: 'encontrado_morto', npcId: t.id });
+  },
+};
+
+export const ACTIONS: Record<string, ActionDef> = Object.fromEntries([...routineDefs, ...socialDefs, assassinar].map((d) => [d.tipo, d]));
