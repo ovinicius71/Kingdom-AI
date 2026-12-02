@@ -101,3 +101,17 @@ test('audiências: só as pendentes', async () => {
   w.audiences.push({ id: 'a1', npcId: 'campones', motivo: 'fome', atMin: 0, status: 'pendente' }, { id: 'a2', npcId: 'padeira', motivo: 'x', atMin: 0, status: 'recebida' });
   expect(audiencesView(w)).toEqual([{ id: 'a1', nome: 'Bento', motivo: 'fome' }]);
 });
+
+test('pessoas: com mente e vivas, por nome, com o lugar e se estão escondidas no modo telhados', async () => {
+  const { peopleView } = await import('./kingdom-panel');
+  const f = w.npcs.ferreiro;
+  f.pos = { ...w.map.locations.casa_1.entry };
+  w.npcs.padeira.pos = { ...w.map.locations.praca.entry };
+  w.npcs.aldric.alive = false;
+  const a = peopleView(w, 'telhados');
+  expect(a.map((p) => p.nome)).toEqual([...a.map((p) => p.nome)].sort((x, y) => x.localeCompare(y, 'pt')));
+  expect(a.find((p) => p.id === 'aldric')).toBeUndefined();
+  expect(a.find((p) => p.id === 'ferreiro')).toMatchObject({ onde: 'Casa 1', escondido: true });
+  expect(a.find((p) => p.id === 'padeira')).toMatchObject({ onde: 'Praça', escondido: false });
+  expect(peopleView(w, 'corte').find((p) => p.id === 'ferreiro')!.escondido).toBe(false);
+});

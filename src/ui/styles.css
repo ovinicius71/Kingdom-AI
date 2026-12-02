@@ -168,3 +168,10 @@ button:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
 .kg-chat-form { display: flex; gap: 6px; }
 .kg-chat-form input { flex: 1; font: inherit; background: var(--oak-2); color: var(--vellum); border: 1px solid #5a4632; padding: 4px 6px; }
 .kg-chat-order { margin: 6px 0; padding: 0 8px; border-left: 3px solid var(--lapis); }
+
+/* ---------- Pessoas e modo dos prédios ---------- */
+.kg-people summary { cursor: pointer; font-family: var(--serif); font-size: 17px; color: var(--vellum-dim); margin: 16px 0 6px; }
+.kg-people-list { list-style: none; padding: 0; margin: 0; }
+.kg-people-list li { margin: 3px 0; }
+.kg-person { padding: 2px 8px; }
+.kg-person-sel { border-color: var(--gilt); color: var(--gilt); }

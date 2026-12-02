@@ -57,6 +57,8 @@ O servidor de desenvolvimento recusa chamadas a `/api` que não venham do própr
 | Espaço | Pausar ou continuar |
 | 1, 2, 3 | Velocidade 1x, 2x, 3x |
 | O | Abrir ou fechar o observador |
+| R | Abrir ou fechar o painel do reino |
+| T | Prédios: telhados (quem está dentro some) ou corte (vê o interior) |
 | Arrastar | Mover o mapa |
 | Roda do mouse | Zoom |
 | Clique num NPC | Ver a pessoa no observador |
@@ -73,3 +75,7 @@ O servidor de desenvolvimento recusa chamadas a `/api` que não venham do própr
 npm test
 npm run build
 ```
+
+## Arte
+
+O mapa é pixel art 8×8 desenhada em código, no estilo da referência em `docs/arte/village-de-rouge.jpg`. As regras de estilo estão em `docs/arte/estilo.md`, os tiles em `src/art/tiles.ts`, e `/tiles.html` (com `npm run dev`) mostra a folha de tiles. O protótipo original está em `tools/vila-pixel/`.

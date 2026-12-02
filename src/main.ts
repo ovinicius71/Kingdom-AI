@@ -79,11 +79,17 @@ const kingdom = mountKingdomPanel(document.getElementById('kingdom')!, world, {
   awaiting: (npcId) => mind.isAwaitingReply(npcId),
   receive: (id) => receiveAudience(world, id)?.npcId ?? null,
   dismiss: (id) => void dismissAudience(world, id),
+  mode: () => mode,
 });
 mountGameOver(document.getElementById('game-over')!, world);
 
 const MODE_KEY = 'reino.modo';
 let mode: BuildingMode = localStorage.getItem(MODE_KEY) === 'corte' ? 'corte' : 'telhados';
+
+const toggleMode = () => {
+  mode = mode === 'telhados' ? 'corte' : 'telhados';
+  localStorage.setItem(MODE_KEY, mode);
+};
 
 const togglePause = () => (world.clock.paused = !world.clock.paused);
 const setSpeed = (s: 1 | 2 | 3) => (world.clock.speed = s);
@@ -108,6 +114,8 @@ const topBar = mountTopBar(document.getElementById('top-bar')!, {
   onSpeed: setSpeed,
   onToggleObserver: () => observer.toggle(),
   onToggleKingdom: () => kingdom.toggle(),
+  getMode: () => mode,
+  onToggleMode: toggleMode,
 });
 
 const scene = new WorldScene({
@@ -143,6 +151,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === '1' || e.key === '2' || e.key === '3') setSpeed(Number(e.key) as 1 | 2 | 3);
   else if (e.key.toLowerCase() === 'o') observer.toggle();
   else if (e.key.toLowerCase() === 'r') kingdom.toggle();
+  else if (e.key.toLowerCase() === 't') toggleMode();
   else return;
   topBar.refresh();
 });

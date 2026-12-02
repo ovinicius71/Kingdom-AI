@@ -44,6 +44,8 @@ export interface TopBarDeps {
   onSpeed(speed: 1 | 2 | 3): void;
   onToggleObserver(): void;
   onToggleKingdom(): void;
+  getMode(): 'telhados' | 'corte';
+  onToggleMode(): void;
 }
 
 export function mountTopBar(el: HTMLElement, deps: TopBarDeps): { refresh(): void } {
@@ -62,6 +64,7 @@ export function mountTopBar(el: HTMLElement, deps: TopBarDeps): { refresh(): voi
       <span class="tb-providers"></span>
       <span class="tb-cost" title="Gasto com a nuvem nesta sessão / teto"></span>
     </div>
+    <button type="button" class="tb-mode" data-act="mode" title="Tecla T: alterna entre telhados e corte"></button>
     <button type="button" class="tb-observer" data-act="observer" title="Tecla O">Observador</button>
   `;
   const q = <T extends HTMLElement>(s: string) => el.querySelector(s) as T;
@@ -71,6 +74,7 @@ export function mountTopBar(el: HTMLElement, deps: TopBarDeps): { refresh(): voi
     if (b.dataset.act === 'pause') deps.onTogglePause();
     else if (b.dataset.act === 'observer') deps.onToggleObserver();
     else if (b.dataset.act === 'kingdom') deps.onToggleKingdom();
+    else if (b.dataset.act === 'mode') deps.onToggleMode();
     else if (b.dataset.speed) deps.onSpeed(Number(b.dataset.speed) as 1 | 2 | 3);
     refresh();
   });
@@ -85,6 +89,7 @@ export function mountTopBar(el: HTMLElement, deps: TopBarDeps): { refresh(): voi
     w.textContent = v.warning ?? '';
     w.hidden = !v.warning;
     q('[data-act="pause"]').textContent = s.paused ? 'Continuar' : 'Pausar';
+    q('[data-act="mode"]').textContent = deps.getMode() === 'telhados' ? 'Prédios: telhados' : 'Prédios: corte';
     el.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.speed) === s.speed)));
   }
 
