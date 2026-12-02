@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Folha de tiles</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html,body{margin:0;background:#000;color:#ccc;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .sheet{display:flex;flex-wrap:wrap;gap:16px;padding:20px}
+  figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:6px}
+  canvas{image-rendering:pixelated;outline:1px solid #222}
+  figcaption{font-size:11px}
+  h2{font-size:13px;font-weight:normal;color:#888;margin:20px 20px 0}
+  
+</style>
+</head>
+<body>
+<h2>Tiles (8x8, escala 8x)</h2>
+<div class="sheet" id="tiles"></div>
+<h2>Construções (amostras de cada tipo em BUILDINGS, sobre grama)</h2>
+<div class="sheet" id="builds"></div>
+<script src="src/palette.js"></script>
+<script src="src/tiles.js"></script>
+<script src="src/font.js"></script>
+<script src="src/buildings.js"></script>
+<script src="src/generator.js"></script>
+<script src="src/render.js"></script>
+<script>
+{
+  const tilesBox = document.getElementById('tiles'), buildBox = document.getElementById('builds');
+  const S = 8;
+  for (const key of Object.keys(TILES)) {
+    const f = document.createElement('figure');
+    const c = document.createElement('canvas');
+    c.width = c.height = 8 * S;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height);
+    makeRenderer(ctx, S).drawTile(key, 0, 0);
+    const cap = document.createElement('figcaption'); cap.textContent = key;
+    f.append(c, cap); tilesBox.append(f);
+  }
+  // 3 amostras de cada construção
+  for (const type of Object.keys(BUILDINGS)) {
+    for (let i = 0; i < 3; i++) {
+      const plan = BUILDINGS[type].make(mulberry32(1000 + i * 77));
+      const h = plan.tiles.length, w = plan.tiles[0].length;
+      const Sb = 4;
+      const f = document.createElement('figure');
+      const c = document.createElement('canvas');
+      c.width = (w + 2) * 8 * Sb; c.height = (h + 2) * 8 * Sb;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height);
+      const R = makeRenderer(ctx, Sb);
+      for (let y = 0; y < h + 2; y++) for (let x = 0; x < w + 2; x++) {
+        const t = (y >= 1 && y <= h && x >= 1 && x <= w) ? plan.tiles[y - 1][x - 1] : null;
+        R.drawTile(t || (y === h + 1 && x === plan.door.x + 1 ? 'path' : 'grass'), x * 8, y * 8);
+      }
+      const cap = document.createElement('figcaption'); cap.textContent = `${type} #${i + 1} (${w}x${h})`;
+      f.append(c, cap); buildBox.append(f);
+    }
+  }
+}
+</script>
+</body>
+</html>

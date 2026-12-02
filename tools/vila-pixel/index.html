@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Gerador de Vilas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html,body{margin:0;background:#000;color:#e8e8e8;font-family:ui-monospace,Menlo,Consolas,monospace}
+  main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box}
+  canvas{image-rendering:pixelated;max-width:min(92vw,720px);height:auto}
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
+  button{background:#000;color:#fff;border:2px solid #fff;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
+  button:hover{background:#fff;color:#000}
+  .seed{font-size:12px;color:#8a8a8a}
+</style>
+</head>
+<body>
+<main>
+  <canvas id="c"></canvas>
+  <div class="bar">
+    <button id="novo">NOVA VILA</button>
+    <button id="grade">GRADE: OFF</button>
+    <span class="seed" id="seed"></span>
+  </div>
+</main>
+<!-- scripts clássicos (sem ES modules) para funcionar abrindo o arquivo direto, via file:// -->
+<script src="src/palette.js"></script>
+<script src="src/tiles.js"></script>
+<script src="src/font.js"></script>
+<script src="src/buildings.js"></script>
+<script src="src/generator.js"></script>
+<script src="src/render.js"></script>
+<script>
+{
+  // Parâmetros de URL: ?seed=123&size=24&buildings=6&grid=1
+  const qs = new URLSearchParams(location.search);
+  const SIZE = parseInt(qs.get('size')) || 18;
+  const NB = parseInt(qs.get('buildings')) || undefined;
+  const SCALE = 4, PAD_TOP = 26, PAD = 10;
+  const W = SIZE * TS + PAD * 2, H = SIZE * TS + PAD_TOP + PAD;
+
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  cv.width = W * SCALE; cv.height = H * SCALE;
+  const R = makeRenderer(ctx, SCALE);
+  let showGrid = qs.get('grid') === '1', cur = 0;
+
+  function render(seed) {
+    cur = seed;
+    const v = generateVillage(seed, { size: SIZE, buildings: NB });
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+    R.drawText(v.name[0], W / 2, 4);
+    R.drawText(v.name[1], W / 2, 11);
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++)
+      R.drawTile(v.grid[y][x], PAD + x * TS, PAD_TOP + y * TS);
+    if (showGrid) {
+      ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1;
+      for (let i = 0; i <= SIZE; i++) {
+        ctx.beginPath(); ctx.moveTo((PAD + i * TS) * SCALE + .5, PAD_TOP * SCALE); ctx.lineTo((PAD + i * TS) * SCALE + .5, (PAD_TOP + SIZE * TS) * SCALE); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(PAD * SCALE, (PAD_TOP + i * TS) * SCALE + .5); ctx.lineTo((PAD + SIZE * TS) * SCALE, (PAD_TOP + i * TS) * SCALE + .5); ctx.stroke();
+      }
+    }
+    document.getElementById('seed').textContent = 'seed ' + seed;
+    window.__village = v; // útil para debug / testes
+  }
+
+  document.getElementById('novo').onclick = () => render(Math.floor(Math.random() * 1e6));
+  const gb = document.getElementById('grade');
+  gb.textContent = 'GRADE: ' + (showGrid ? 'ON' : 'OFF');
+  gb.onclick = () => { showGrid = !showGrid; gb.textContent = 'GRADE: ' + (showGrid ? 'ON' : 'OFF'); render(cur); };
+  render(qs.get('seed') ? parseInt(qs.get('seed')) : Math.floor(Math.random() * 1e6));
+}
+</script>
+</body>
+</html>
