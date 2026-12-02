@@ -2,6 +2,7 @@ import { gameMinutes } from '../clock';
 import type { World } from '../types';
 import { dailyFarm, hourlyFarm } from './farm';
 import { checkStarvation, dailyStock, hourlyWood } from './stock';
+import { collectTaxes, payGuard } from './treasury';
 import type { EconomyState } from './types';
 
 export function createEconomy(): EconomyState {
@@ -50,7 +51,9 @@ function runHour(world: World, hour: number): void {
   if (h === 6) {
     dailyStock(world);
     dailyFarm(world);
+    payGuard(world);
   }
+  if (h === 18) collectTaxes(world);
   for (const fn of extraHourly) fn(world, hour);
 }
 

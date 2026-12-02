@@ -1,5 +1,6 @@
 import { hourOfDay } from '../clock';
 import { eatFromGranary } from '../economy/stock';
+import { payWage } from '../economy/treasury';
 import { emitEvent } from '../events';
 import { adjustRelation, getRelation } from '../relations';
 import { withRng } from '../rng';
@@ -80,7 +81,7 @@ const routineDefs: ActionDef[] = [
     durationMs: 40_000,
     routine: true,
     destination: (w, a) => toLocation(w, { local: a.workplace }),
-    execute: () => {},
+    execute: (w, a) => payWage(w, a),
   },
 ];
 
