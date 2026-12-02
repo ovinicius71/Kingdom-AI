@@ -77,3 +77,27 @@ test('singular: ~1 dia e inverno em 1 dia', () => {
   expect(v.comida).toBe('60 (−52/dia, ~1 dia)');
   expect(v.invernoEm).toBe('Inverno em 1 dia');
 });
+
+test('ficha do súdito: cargo, situação e chat, sem pensamentos nem bolsa', async () => {
+  const { subjectView } = await import('./kingdom-panel');
+  const { addChatLine } = await import('../sim/audiences');
+  addChatLine(w, 'aldric', 'rei', 'Olá');
+  addChatLine(w, 'aldric', 'npc', 'Majestade.');
+  const v = subjectView(w, 'aldric');
+  expect(v).toMatchObject({ nome: 'Barão Aldric', profissao: 'tesoureiro real', cargos: ['tesoureiro real'], situacao: 'livre', temMente: true, podePrender: true, podeSoltar: false });
+  expect(v.chat).toEqual([
+    { quem: 'Rei', texto: 'Olá' },
+    { quem: 'Barão Aldric', texto: 'Majestade.' },
+  ]);
+  const json = JSON.stringify(v);
+  expect(json).not.toContain('pensamento');
+  expect(json).not.toContain('purse');
+  w.npcs.aldric.status = 'preso';
+  expect(subjectView(w, 'aldric')).toMatchObject({ situacao: 'preso', podePrender: false, podeSoltar: true });
+});
+
+test('audiências: só as pendentes', async () => {
+  const { audiencesView } = await import('./kingdom-panel');
+  w.audiences.push({ id: 'a1', npcId: 'campones', motivo: 'fome', atMin: 0, status: 'pendente' }, { id: 'a2', npcId: 'padeira', motivo: 'x', atMin: 0, status: 'recebida' });
+  expect(audiencesView(w)).toEqual([{ id: 'a1', nome: 'Bento', motivo: 'fome' }]);
+});

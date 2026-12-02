@@ -152,3 +152,19 @@ button:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
 .game-over[hidden] { display: none; }
 .go-card { background: var(--oak); border: 2px solid var(--gilt); padding: 24px 28px; max-width: 520px; }
 .go-card h2 { font-family: var(--serif); font-weight: normal; color: var(--gilt); font-size: 28px; margin: 0 0 6px; }
+
+/* ---------- Ficha, chat e audiências ---------- */
+.kg-audiences h3 { color: var(--gilt); }
+.kg-aud-list { list-style: none; padding: 0; margin: 0 0 8px; }
+.kg-aud-list li { padding: 6px 8px; margin: 4px 0; border-left: 3px solid var(--gilt); background: rgba(201, 162, 39, 0.1); }
+.kg-subject { border-top: 1px solid #5a4632; border-bottom: 1px solid #5a4632; margin: 10px 0; padding: 4px 0 10px; }
+.kg-subject h3 { color: var(--gilt); margin-top: 8px; }
+.kg-powers select { font: inherit; background: var(--oak-2); color: var(--vellum); border: 1px solid #5a4632; padding: 3px 6px; }
+.kg-powers input { width: 70px; font: inherit; background: var(--oak-2); color: var(--vellum); border: 1px solid #5a4632; padding: 3px 6px; }
+.kg-powers [data-royal='executar'], .kg-powers [data-royal='exilar'] { border-color: var(--oxblood); }
+.kg-chat-log { list-style: none; padding: 0; margin: 8px 0; max-height: 220px; overflow-y: auto; }
+.kg-chat-log li { padding: 3px 0; }
+.kg-from-king { color: var(--gilt); }
+.kg-chat-form { display: flex; gap: 6px; }
+.kg-chat-form input { flex: 1; font: inherit; background: var(--oak-2); color: var(--vellum); border: 1px solid #5a4632; padding: 4px 6px; }
+.kg-chat-order { margin: 6px 0; padding: 0 8px; border-left: 3px solid var(--lapis); }

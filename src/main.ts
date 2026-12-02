@@ -12,7 +12,11 @@ import { WorldScene } from './render/world-scene';
 import { advanceClock, formatGameTime } from './sim/clock';
 import { createRng } from './sim/rng';
 import { createWorld, stepWorld } from './sim/world';
+import { dismissAudience, receiveAudience } from './sim/audiences';
 import { issueDecree } from './sim/economy/orders';
+import type { Cargo } from './sim/economy/types';
+import { appoint, dismiss, execute, exile, giveGold, imprison, release, type RoyalResult } from './sim/royal';
+import { cargosOf } from './sim/economy/orders';
 import { mountGameOver } from './ui/game-over';
 import { mountKingdomPanel } from './ui/kingdom-panel';
 import { mountObserverPanel } from './ui/observer-panel';
@@ -42,11 +46,38 @@ const app = document.getElementById('app')!;
 app.innerHTML = '<header id="top-bar"></header><main id="game"><aside id="kingdom"></aside><aside id="observer"></aside><div id="game-over"></div></main>';
 
 const observer = mountObserverPanel(document.getElementById('observer')!, world, log);
+const err = (r: RoyalResult | { ok: true } | { ok: false; error: string }) => (r.ok ? null : r.error);
 const kingdom = mountKingdomPanel(document.getElementById('kingdom')!, world, {
-  issue: (d) => {
-    const r = issueDecree(world, d);
-    return r.ok ? null : r.error;
+  issue: (d) => err(issueDecree(world, d)),
+  royal: (acao, npcId, extra) => {
+    switch (acao) {
+      case 'nomear':
+        return err(appoint(world, npcId, extra as Cargo));
+      case 'demitir': {
+        const c = cargosOf(world, npcId)[0];
+        return c ? err(dismiss(world, c)) : 'Essa pessoa não tem cargo.';
+      }
+      case 'prender':
+        return err(imprison(world, npcId));
+      case 'soltar':
+        return err(release(world, npcId));
+      case 'exilar':
+        return err(exile(world, npcId));
+      case 'executar':
+        return err(execute(world, npcId));
+      case 'dar_ouro':
+        return err(giveGold(world, npcId, Number(extra)));
+      case 'investigar':
+        return err(issueDecree(world, { kind: 'investigar', alvo: npcId, nome: world.npcs[npcId]?.name ?? npcId }));
+    }
   },
+  chat: async (npcId, text) => {
+    const r = await mind.sendKingMessage(npcId, text);
+    return r.ok ? { ordem: r.ordem } : { ordem: null, error: r.error };
+  },
+  awaiting: (npcId) => mind.isAwaitingReply(npcId),
+  receive: (id) => receiveAudience(world, id)?.npcId ?? null,
+  dismiss: (id) => void dismissAudience(world, id),
 });
 mountGameOver(document.getElementById('game-over')!, world);
 
@@ -85,6 +116,7 @@ const scene = new WorldScene({
   onSelectNpc: (id) => {
     scene.selectNpc(id);
     observer.selectNpc(id);
+    kingdom.selectNpc(id);
   },
 });
 
@@ -113,3 +145,6 @@ setInterval(() => gateway.pump(), 1000);
 setInterval(() => topBar.refresh(), 250);
 void gateway.pollHealth();
 setInterval(() => void gateway.pollHealth(), 15_000);
+
+// Só em desenvolvimento: acesso para depurar e testar no console do navegador.
+if (import.meta.env.DEV) (window as unknown as { __reino: unknown }).__reino = { world, mind, kingdom, observer, gateway, log };

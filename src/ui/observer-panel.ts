@@ -139,7 +139,7 @@ export function mountObserverPanel(el: HTMLElement, world: World, log: ObserverL
       <ol class="ob-timeline">${items
         .map((e) =>
           e.type === 'thought'
-            ? `<li><div class="ob-muted">${esc(e.timeLabel)}</div><strong>${name(e.npcId)}</strong> pensou: <em>${esc(e.pensamento)}</em><div>Vai: ${esc(e.intencao)}</div></li>`
+            ? `<li><div class="ob-muted">${esc(e.timeLabel)}</div><strong>${name(e.npcId)}</strong> ${e.kind === 'chat' ? 'falou com o rei e pensou' : e.kind === 'ordem' ? 'decidiu uma ordem e pensou' : 'pensou'}: <em>${esc(e.pensamento)}</em><div>Vai: ${esc(e.intencao)}</div></li>`
             : `<li class="ob-tl-conv"><div class="ob-muted">${esc(e.timeLabel)}</div><strong>${name(e.aId)}</strong> conversou com <strong>${name(e.bId)}</strong>: ${esc(e.resumo || e.objetivo)}</li>`,
         )
         .join('')}</ol>`;
