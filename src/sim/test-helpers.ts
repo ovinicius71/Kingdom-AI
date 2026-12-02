@@ -24,6 +24,7 @@ export function mkNpc(over: { mind?: boolean } & Partial<Omit<Npc, 'mind'>> = {}
     relations: {},
     task: null,
     satisfacao: 60,
+    status: 'livre',
     mind: mind
       ? { persona: '', bio: '', summary: '', currentThought: '', intention: '', plan: [], thinking: false, nextThinkAtMs: 0, lastImportantTriggerMs: -Infinity }
       : null,

@@ -15,6 +15,7 @@ export interface Farm {
 }
 
 export type TaxLevel = 'baixo' | 'medio' | 'alto';
+export type Cargo = 'tesoureiro' | 'lider_camponeses' | 'chanceler' | 'mestre_obras' | 'capitao' | 'espiao';
 export type UnrestStage = 'calmo' | 'agitacao' | 'protesto' | 'revolta';
 export type BuildingId = 'celeiro' | 'moinho' | 'deposito';
 
@@ -92,6 +93,8 @@ export interface EconomyState {
   lastComplaintMin?: number;
   /** Quanto cada NPC já embolsou (verdade; só o observador vê). */
   skimmedBy: Record<NpcId, number>;
+  /** Quem ocupa cada cargo da corte (o rei pode nomear e demitir). */
+  cargos: Record<Cargo, NpcId | null>;
   lastHourTick: number;
   gameOver: { reason: string; timeMin: number } | null;
 }

@@ -2,7 +2,7 @@ import { gameMinutes } from '../clock';
 import { emitEvent } from '../events';
 import type { Npc, World } from '../types';
 import { addAlertOnce } from './alerts';
-import { RESPONSIBLE, responsibleFor } from './orders';
+import { responsibleFor } from './orders';
 import type { TaxLevel } from './types';
 
 export const WAGE = 2;
@@ -67,7 +67,7 @@ export function collectTaxes(world: World): void {
   }
   eco.wagesToday = {};
   if (total <= 0) return;
-  const skimPct = collector.id === RESPONSIBLE.impostos ? eco.taxSkimPct : 0;
+  const skimPct = collector.id === eco.cargos.tesoureiro ? eco.taxSkimPct : 0;
   const skim = total * skimPct;
   eco.treasuryReal += total - skim;
   eco.treasuryDeclared += total;

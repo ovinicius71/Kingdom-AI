@@ -7,18 +7,37 @@ import { seasonOf } from './calendar';
 import { crisisActive } from './crises';
 import { repress } from './satisfaction';
 import { pocket, spend } from './treasury';
-import type { Decree, DecreeKind, Order, OrderMode, TaxLevel } from './types';
+import type { Cargo, Decree, DecreeKind, Order, OrderMode, TaxLevel } from './types';
 
-/** Quem executa cada tipo de decreto. */
-export const RESPONSIBLE: Record<DecreeKind, NpcId> = {
-  impostos: 'aldric',
-  comprar_comida: 'aldric',
-  cultura: 'campones',
+export const CARGO_NAMES: Record<Cargo, string> = {
+  tesoureiro: 'tesoureiro real',
+  lider_camponeses: 'líder dos camponeses',
+  chanceler: 'chanceler',
+  mestre_obras: 'mestre de obras',
+  capitao: 'capitão da guarda',
+  espiao: 'espião-mor',
+};
+
+/** Qual cargo executa cada tipo de decreto. */
+export const DECREE_CARGO: Record<DecreeKind, Cargo> = {
+  impostos: 'tesoureiro',
+  comprar_comida: 'tesoureiro',
+  cultura: 'lider_camponeses',
   racionamento: 'chanceler',
   banquete: 'chanceler',
   construir: 'mestre_obras',
-  reprimir: 'capitao_guarda',
+  reprimir: 'capitao',
 };
+
+/** Vivo e livre (nem preso, nem exilado, nem executado). */
+export function isFree(n: Npc | null | undefined): n is Npc {
+  return !!n && n.alive && n.status === 'livre';
+}
+
+export function cargosOf(world: World, npcId: NpcId): Cargo[] {
+  const c = world.economy.cargos;
+  return (Object.keys(c) as Cargo[]).filter((k) => c[k] === npcId);
+}
 
 export const BANQUET_FOOD = 40;
 export const BANQUET_GOLD = 60;
@@ -27,12 +46,14 @@ export const DELIVERY_MIN = 12 * 60;
 export const DELIVERY_LATE_MIN = 36 * 60;
 export const MAX_ORDERS = 50;
 
-/** O titular vivo; senão o chanceler vivo; senão ninguém. */
+/** Quem ocupa o cargo (vivo e livre); senão o chanceler (vivo e livre); senão ninguém. */
 export function responsibleFor(world: World, kind: DecreeKind): Npc | null {
-  const titular = world.npcs[RESPONSIBLE[kind]];
-  if (titular?.alive) return titular;
-  const chanceler = world.npcs.chanceler;
-  return chanceler?.alive ? chanceler : null;
+  const c = world.economy.cargos;
+  const holder = c[DECREE_CARGO[kind]];
+  const titular = holder ? world.npcs[holder] : undefined;
+  if (isFree(titular)) return titular;
+  const chanceler = c.chanceler ? world.npcs[c.chanceler] : undefined;
+  return isFree(chanceler) ? chanceler : null;
 }
 
 export function foodPrice(world: World): number {
@@ -136,7 +157,7 @@ export function issueDecree(world: World, d: Decree): { ok: true; order: Order }
 export function reassignOrphanOrders(world: World): void {
   for (const o of world.economy.orders) {
     if (o.status !== 'aguardando') continue;
-    if (o.responsibleId && world.npcs[o.responsibleId]?.alive) continue;
+    if (o.responsibleId && isFree(world.npcs[o.responsibleId])) continue;
     const r = responsibleFor(world, o.decree.kind);
     if (r) o.responsibleId = r.id;
     else {

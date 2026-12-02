@@ -151,7 +151,7 @@ export class MindSystem {
     const free = MAX_ACTIVE_TURNS - this.turns.size;
     if (free <= 0) return;
     const candidates = Object.values(this.world.npcs)
-      .filter((n) => n.mind && n.alive && !n.mind.thinking && !this.turns.has(n.id) && this.activeMs >= n.mind.nextThinkAtMs && n.task?.phase !== 'waiting')
+      .filter((n) => n.mind && n.alive && n.status === 'livre' && !n.mind.thinking && !this.turns.has(n.id) && this.activeMs >= n.mind.nextThinkAtMs && n.task?.phase !== 'waiting')
       .sort((a, b) => a.mind!.nextThinkAtMs - b.mind!.nextThinkAtMs)
       .slice(0, free);
     for (const npc of candidates) {

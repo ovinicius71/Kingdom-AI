@@ -1,4 +1,4 @@
-import { progressTask, startTask } from './actions/execute';
+import { PRISONER_ACTIONS, progressTask, startTask } from './actions/execute';
 import { createBackgroundCast, MIND_CAST, type CastEntry } from './cast';
 import { seasonOf } from './economy/calendar';
 import { createEconomy, stepEconomy } from './economy/index';
@@ -33,6 +33,7 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
     relations: {},
     task: null,
     satisfacao: 60,
+    status: 'livre',
     lealdadeRei: c.role === 'soldado' || c.id === 'capitao_guarda' ? 60 : undefined,
     mind: withMind
       ? {
@@ -87,7 +88,8 @@ function stepNpc(world: World, npc: Npc, dt: number): void {
   }
 
   if (!npc.task) {
-    const next = npc.mind?.plan.shift();
+    let next = npc.mind?.plan.shift();
+    if (next && npc.status === 'preso' && !PRISONER_ACTIONS.includes(next.tipo)) next = undefined; // preso não sai da prisão
     if (next) startTask(world, npc, next, true);
     else startTask(world, npc, chooseRoutineTask(world, npc), false);
   }

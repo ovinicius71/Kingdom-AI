@@ -64,6 +64,8 @@ export interface MindState {
   lastImportantTriggerMs: number;
 }
 
+export type NpcStatus = 'livre' | 'preso' | 'exilado' | 'executado';
+
 export interface Npc {
   id: NpcId;
   name: string;
@@ -82,6 +84,7 @@ export interface Npc {
   mind: MindState | null;
   /** Quando participou da última conversa (sim ms); usado no intervalo entre conversas. */
   lastConversationSimMs?: number;
+  status: NpcStatus;
   /** 0..100 — satisfação com a vida no reino. */
   satisfacao: number;
   /** Só soldados e a capitã: lealdade ao rei (cai sem soldo). */

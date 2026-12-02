@@ -70,7 +70,7 @@ const routineDefs: ActionDef[] = [
     params: [],
     durationMs: 20_000,
     routine: true,
-    destination: (w, a) => toLocation(w, { local: a.home }),
+    destination: (w, a) => toLocation(w, { local: a.status === 'preso' ? 'prisao' : a.home }),
     execute: () => {},
     extendWhile: (w, a) => isNight(hourOfDay(w.clock)) && a.needs.energia < 100,
   },

@@ -1,5 +1,6 @@
 import type { ChatMessage } from '../ai/types';
 import { ACTIONS } from '../sim/actions/catalog';
+import { CARGO_NAMES, cargosOf } from '../sim/economy/orders';
 import { formatGameMinutes, formatGameTime, gameMinutes } from '../sim/clock';
 import { distance, locationAt, VISION_RADIUS } from '../sim/map';
 import { selectRelevantMemories } from '../sim/memory';
@@ -61,6 +62,8 @@ export function buildThinkMessages(world: World, npc: Npc): ChatMessage[] {
     `- Onde você está: ${here?.name ?? 'pelas ruas da vila'}`,
     `- Como está: ${fomeText(npc.needs.fome)}, ${energiaText(npc.needs.energia)}`,
     `- Seu ouro: ${npc.purse}`,
+    ...(cargosOf(world, npc.id).length ? [`- Seus cargos: ${cargosOf(world, npc.id).map((c) => CARGO_NAMES[c]).join(', ')}`] : []),
+    ...(npc.status === 'preso' ? ['- Você está PRESO na prisão do castelo.'] : []),
     `- Fazendo agora: ${npc.task ? describeAction(world, npc.task.action) : 'nada'}`,
   ];
 

@@ -40,6 +40,7 @@ export function createEconomy(): EconomyState {
     alerts: [],
     scheduled: [],
     skimmedBy: {},
+    cargos: { tesoureiro: 'aldric', lider_camponeses: 'campones', chanceler: 'chanceler', mestre_obras: 'mestre_obras', capitao: 'capitao_guarda', espiao: 'espia_mor' },
     lastHourTick: 6,
     gameOver: null,
   };

@@ -5,6 +5,8 @@ import type { Npc, NpcId, PlannedAction, World } from '../types';
 import { ACTIONS } from './catalog';
 
 export const TARGET_TIMEOUT_MS = 30_000;
+/** O que um preso ainda pode decidir fazer. */
+export const PRISONER_ACTIONS: readonly string[] = ['descansar', 'pedir_audiencia'];
 
 const TITLES = new Set(['barao', 'baronesa', 'chanceler', 'capita', 'capitao', 'padre', 'mestre', 'lorde', 'lady', 'principe', 'princesa', 'rei', 'rainha', 'dom', 'dona', 'senhor', 'senhora', 'sir']);
 
@@ -36,6 +38,7 @@ export function validateAction(
   const tipo = typeof raw.tipo === 'string' ? raw.tipo.trim() : '';
   const def = ACTIONS[tipo];
   if (!def) return { ok: false, error: `ação desconhecida: "${String(raw.tipo)}"` };
+  if (actor.status === 'preso' && !PRISONER_ACTIONS.includes(tipo)) return { ok: false, error: `${tipo}: você está preso` };
   if (def.available && !def.available(world, actor)) return { ok: false, error: `${tipo}: não está disponível agora` };
   const nested = raw.params && typeof raw.params === 'object' ? (raw.params as Record<string, unknown>) : {};
   const src: Record<string, unknown> = { ...nested, ...raw };

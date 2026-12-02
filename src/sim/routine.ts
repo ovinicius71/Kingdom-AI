@@ -37,6 +37,9 @@ export function recentlyFailedMeal(world: World, npc: Npc): boolean {
 }
 
 export function chooseRoutineTask(world: World, npc: Npc): PlannedAction {
+  if (npc.status === 'preso') {
+    return npc.needs.fome >= 60 && !recentlyFailedMeal(world, npc) ? { tipo: 'comer', params: { local: 'prisao' } } : { tipo: 'ir_a', params: { local: 'prisao' } };
+  }
   const h = hourOfDay(world.clock);
   if (npc.needs.fome >= 60 && !recentlyFailedMeal(world, npc)) return { tipo: 'comer', params: { local: npc.purse >= 1 ? 'mercado' : npc.home } };
   if (isNight(h) || npc.needs.energia <= 15) return { tipo: 'descansar', params: { local: npc.home } };
