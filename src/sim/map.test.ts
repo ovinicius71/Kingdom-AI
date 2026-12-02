@@ -1,0 +1,42 @@
+import { expect, test } from 'vitest';
+import { createDefaultMap, findLocation, locationAt, stepToward, MAP_W, MAP_H, type Location } from './map';
+
+const map = createDefaultMap(20);
+const overlaps = (a: Location['rect'], b: Location['rect']) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+test('locais fixos existem e não se sobrepõem', () => {
+  for (const id of ['sala_do_trono', 'praca', 'mercado', 'fazendas', 'floresta', 'quartel', 'prisao', 'igreja', 'taverna', 'casa_1', 'casa_20'])
+    expect(map.locations[id], id).toBeDefined();
+  const ls = Object.values(map.locations);
+  for (const a of ls) for (const b of ls) if (a !== b) expect(overlaps(a.rect, b.rect), `${a.id} x ${b.id}`).toBe(false);
+});
+
+test('locais cabem no mapa', () => {
+  for (const l of Object.values(map.locations)) {
+    expect(l.rect.x).toBeGreaterThanOrEqual(0);
+    expect(l.rect.y).toBeGreaterThanOrEqual(0);
+    expect(l.rect.x + l.rect.w).toBeLessThanOrEqual(MAP_W);
+    expect(l.rect.y + l.rect.h).toBeLessThanOrEqual(MAP_H);
+  }
+});
+
+test('entry está dentro do próprio local', () => {
+  for (const l of Object.values(map.locations)) expect(locationAt(map, l.entry)?.id).toBe(l.id);
+});
+
+test('stepToward anda 4 tiles/s e chega', () => {
+  const r = stepToward({ x: 0, y: 0 }, { x: 10, y: 0 }, 1000);
+  expect(r.pos.x).toBeCloseTo(4);
+  expect(r.arrived).toBe(false);
+  const r2 = stepToward({ x: 9, y: 0 }, { x: 10, y: 0 }, 1000);
+  expect(r2.pos).toEqual({ x: 10, y: 0 });
+  expect(r2.arrived).toBe(true);
+});
+
+test('findLocation ignora caixa e acento', () => {
+  expect(findLocation(map, 'Praça')?.id).toBe('praca');
+  expect(findLocation(map, 'SALA_DO_TRONO')?.id).toBe('sala_do_trono');
+  expect(findLocation(map, 'sala do trono')?.id).toBe('sala_do_trono');
+  expect(findLocation(map, 'Lua')).toBeNull();
+});
