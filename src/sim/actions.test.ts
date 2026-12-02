@@ -160,3 +160,18 @@ test('espera da conversa expira em 30s', () => {
   run(a, 301);
   expect(a.task).toBeNull();
 });
+
+test('destinos de local espalham os NPCs dentro do local', () => {
+  const targets = [a, b].map((n) => {
+    startTask(w, n, { tipo: 'ir_a', params: { local: 'fazendas' } }, false);
+    return n.task!.target;
+  });
+  expect(targets[0]).not.toEqual(targets[1]);
+  const r = w.map.locations.fazendas.rect;
+  for (const t of targets) {
+    expect(t.x).toBeGreaterThanOrEqual(r.x);
+    expect(t.x).toBeLessThan(r.x + r.w);
+    expect(t.y).toBeGreaterThanOrEqual(r.y);
+    expect(t.y).toBeLessThan(r.y + r.h);
+  }
+});

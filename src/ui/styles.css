@@ -1,0 +1,66 @@
+:root {
+  --oak: #2a1f17;
+  --oak-2: #3a2b20;
+  --vellum: #eadfc4;
+  --vellum-dim: #b9ab8c;
+  --gilt: #c9a227;
+  --lapis: #3d64c4;
+  --oxblood: #9a3434;
+  --moss: #4f7a3a;
+  --serif: 'IM Fell English', Georgia, serif;
+  --sans: 'Alegreya Sans', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--oak);
+  color: var(--vellum);
+  font-family: var(--sans);
+  font-size: 15px;
+  overflow: hidden;
+}
+
+#app {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100vh;
+}
+
+#game { position: relative; min-height: 0; }
+#game canvas { display: block; }
+
+button {
+  font: inherit;
+  color: var(--vellum);
+  background: var(--oak-2);
+  border: 1px solid #5a4632;
+  border-radius: 3px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+button:hover { border-color: var(--gilt); }
+button[aria-pressed='true'] { background: var(--gilt); color: var(--oak); border-color: var(--gilt); }
+button:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 16px;
+  background: var(--oak);
+  border-bottom: 2px solid var(--gilt);
+}
+.tb-title { font-family: var(--serif); font-size: 24px; color: var(--gilt); }
+.tb-clock { font-family: var(--serif); font-size: 18px; min-width: 190px; }
+.tb-controls { display: flex; gap: 4px; }
+.tb-warning { color: #ffd6c9; background: var(--oxblood); padding: 3px 10px; border-radius: 3px; }
+.tb-meta { margin-left: auto; display: flex; gap: 16px; color: var(--vellum-dim); font-size: 14px; }
+.tb-cost { color: var(--vellum); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .top-bar { flex-wrap: wrap; gap: 8px; }
+  .tb-meta { margin-left: 0; }
+}

@@ -1,0 +1,149 @@
+import Phaser from 'phaser';
+import type { LocationKind } from '../sim/map';
+import type { NpcId, World } from '../sim/types';
+
+export const TILE = 16;
+
+const GRASS = 0x6f8f45;
+const KIND_COLORS: Record<LocationKind, number> = {
+  castelo: 0x7d7f86,
+  praca: 0xb3a68a,
+  mercado: 0xb8873f,
+  fazenda: 0xc8b45a,
+  floresta: 0x2f5a2a,
+  quartel: 0x6b5a4a,
+  prisao: 0x4a4a52,
+  igreja: 0xd6d0c0,
+  taverna: 0x8a5a3a,
+  casa: 0x9c7b4f,
+};
+const GILT = 0xc9a227;
+const LAPIS = 0x3d64c4;
+const SKIN = 0xe9d5b0;
+const BG_NPC = 0x5a4632;
+
+export interface WorldSceneDeps {
+  world: World;
+  onTick(realDtMs: number): void;
+  onSelectNpc(id: NpcId): void;
+}
+
+interface NpcSprite { dot: Phaser.GameObjects.Arc; label: Phaser.GameObjects.Text | null }
+
+export class WorldScene extends Phaser.Scene {
+  private sprites = new Map<NpcId, NpcSprite>();
+  private bubbles = new Map<NpcId, Phaser.GameObjects.Text>();
+  private selected: NpcId | null = null;
+  private dragging = false;
+
+  constructor(private deps: WorldSceneDeps) {
+    super('world');
+  }
+
+  selectNpc(id: NpcId | null): void {
+    this.selected = id;
+  }
+
+  create(): void {
+    const { world } = this.deps;
+    const w = world.map.width * TILE;
+    const h = world.map.height * TILE;
+    this.add.rectangle(0, 0, w, h, GRASS).setOrigin(0);
+
+    for (const loc of Object.values(world.map.locations)) {
+      const r = loc.rect;
+      this.add
+        .rectangle(r.x * TILE, r.y * TILE, r.w * TILE, r.h * TILE, KIND_COLORS[loc.kind])
+        .setOrigin(0)
+        .setStrokeStyle(1, 0x000000, 0.35);
+      if (loc.kind !== 'casa') {
+        this.add
+          .text(r.x * TILE + 4, r.y * TILE + 3, loc.name, { fontFamily: '"IM Fell English", Georgia, serif', fontSize: '13px', color: '#1d140c' })
+          .setAlpha(0.8);
+      }
+    }
+
+    for (const npc of Object.values(world.npcs)) {
+      const dot = this.add.circle(0, 0, npc.mind ? 5 : 4, npc.mind ? SKIN : BG_NPC);
+      dot.setStrokeStyle(npc.mind ? 2 : 1, npc.mind ? GILT : 0xf3e9d2, npc.mind ? 1 : 0.7);
+      dot.setInteractive({ useHandCursor: true });
+      dot.on('pointerdown', (p: Phaser.Input.Pointer) => {
+        p.event.stopPropagation();
+        this.deps.onSelectNpc(npc.id);
+      });
+      const label = npc.mind
+        ? this.add
+            .text(0, 0, npc.name.split(' ').slice(-1)[0], { fontFamily: '"Alegreya Sans", system-ui, sans-serif', fontSize: '11px', color: '#fff8e6', stroke: '#1d140c', strokeThickness: 3 })
+            .setOrigin(0.5, 0)
+        : null;
+      this.sprites.set(npc.id, { dot, label });
+    }
+
+    const cam = this.cameras.main;
+    cam.setBounds(-w * 0.5, -h * 0.5, w * 2, h * 2);
+    cam.setZoom(Math.min(this.scale.width / w, this.scale.height / h) * 0.95);
+    cam.centerOn(w / 2, h / 2);
+
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!p.isDown) return;
+      this.dragging = true;
+      cam.scrollX -= (p.x - p.prevPosition.x) / cam.zoom;
+      cam.scrollY -= (p.y - p.prevPosition.y) / cam.zoom;
+    });
+    this.input.on('pointerup', () => (this.dragging = false));
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+      cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.9 : 1.1), 0.5, 3));
+    });
+  }
+
+  update(_time: number, delta: number): void {
+    this.deps.onTick(Math.min(delta, 250));
+    this.sync();
+  }
+
+  private sync(): void {
+    const { world } = this.deps;
+    const now = world.clock.simMs;
+    for (const [id, s] of this.sprites) {
+      const npc = world.npcs[id];
+      const x = npc.pos.x * TILE;
+      const y = npc.pos.y * TILE;
+      s.dot.setPosition(x, y).setVisible(npc.alive);
+      if (npc.mind) s.dot.setStrokeStyle(2, id === this.selected ? LAPIS : GILT);
+      s.label?.setPosition(x, y + 7).setVisible(npc.alive);
+    }
+
+    const active = new Map<NpcId, string>();
+    for (const b of world.bubbles) if ((b.fromSimMs ?? 0) <= now && now < b.untilSimMs) active.set(b.npcId, b.text);
+    for (const [id, t] of this.bubbles) {
+      if (!active.has(id)) {
+        t.destroy();
+        this.bubbles.delete(id);
+      }
+    }
+    for (const [id, text] of active) {
+      const npc = world.npcs[id];
+      let t = this.bubbles.get(id);
+      if (!t) {
+        t = this.add
+          .text(0, 0, '', {
+            fontFamily: '"Alegreya Sans", system-ui, sans-serif',
+            fontSize: '12px',
+            color: '#1d140c',
+            backgroundColor: '#f3e9d2',
+            padding: { x: 6, y: 3 },
+            wordWrap: { width: 180 },
+          })
+          .setOrigin(0.5, 1)
+          .setDepth(10);
+        this.bubbles.set(id, t);
+      }
+      if (t.text !== text) t.setText(text);
+      t.setPosition(npc.pos.x * TILE, npc.pos.y * TILE - 8);
+    }
+  }
+
+  get isDragging(): boolean {
+    return this.dragging;
+  }
+}

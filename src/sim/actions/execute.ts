@@ -108,9 +108,9 @@ export function progressTask(world: World, npc: Npc, simDtMs: number): void {
   task.elapsedMs += simDtMs;
 
   if (task.phase === 'moving') {
-    const dest = def.destination(world, npc, task.action.params);
-    if (dest?.kind === 'npc') {
-      const t = world.npcs[dest.id];
+    const targetsNpc = def.params.some((p) => p.kind === 'npc' && p.name === 'alvo');
+    if (targetsNpc) {
+      const t = world.npcs[String(task.action.params.alvo)];
       if (!t?.alive) {
         npc.task = null;
         return;

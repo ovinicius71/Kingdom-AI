@@ -1,6 +1,7 @@
 import { hourOfDay } from '../clock';
 import { emitEvent } from '../events';
 import { adjustRelation, getRelation } from '../relations';
+import { withRng } from '../rng';
 import { isNight } from '../routine';
 import type { Npc, NpcId, Vec2, Visibility, World } from '../types';
 
@@ -29,9 +30,13 @@ export interface ActionDef {
 
 const LOCAL: ParamSpec = { name: 'local', kind: 'location', required: true, descricao: 'id do local' };
 
+/** Um ponto sorteado dentro do local (com margem), para os NPCs não se empilharem. */
 const toLocation = (world: World, params: Record<string, string | number>): Destination => {
   const l = world.map.locations[String(params.local)];
-  return l ? { kind: 'pos', pos: { ...l.entry } } : null;
+  if (!l) return null;
+  const r = l.rect;
+  const pos = withRng(world, (rng) => ({ x: r.x + 0.5 + rng.next() * (r.w - 1), y: r.y + 0.5 + rng.next() * (r.h - 1) }));
+  return { kind: 'pos', pos };
 };
 
 const routineDefs: ActionDef[] = [
