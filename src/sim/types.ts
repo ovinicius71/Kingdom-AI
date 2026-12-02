@@ -97,7 +97,8 @@ export interface WorldEvent {
 
 export interface PendingConversation { id: string; aId: NpcId; bId: NpcId; objetivo: string; startedAtSimMs: number }
 
-export interface SpeechBubble { npcId: NpcId; text: string; untilSimMs: number }
+/** Balão de fala; aparece de `fromSimMs` (padrão: já) até `untilSimMs`. */
+export interface SpeechBubble { npcId: NpcId; text: string; untilSimMs: number; fromSimMs?: number }
 
 export interface ClockState { simMs: number; speed: 1 | 2 | 3; paused: boolean }
 

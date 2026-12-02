@@ -171,3 +171,12 @@ test('ObserverLog respeita CAP e avisa inscritos', () => {
   log.addError({ timeLabel: '', message: 'x' });
   expect(n).toBe(501);
 });
+
+test('update também processa conversas pendentes', async () => {
+  w.pendingConversations.push({ id: 'c1', aId: 'aldric', bId: 'padeira', objetivo: 'oi', startedAtSimMs: 0 });
+  responses = [JSON.stringify({ falas: [{ quem: 'a', texto: 'Olá' }], resultado: { a: { afinidade: 1, confianca: 0, memoria: 'x', compartilhou: [] }, b: { afinidade: 1, confianca: 0, memoria: 'y', compartilhou: [] } }, resumo: 'r' })];
+  ms.update(16);
+  await flush();
+  expect(w.pendingConversations).toHaveLength(0);
+  expect(log.conversations).toHaveLength(1);
+});

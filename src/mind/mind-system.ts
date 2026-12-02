@@ -6,8 +6,10 @@ import { witnessesOf } from '../sim/events';
 import type { Rng } from '../sim/rng';
 import { isCriticalHunger } from '../sim/routine';
 import type { Npc, NpcId, World } from '../sim/types';
+import { ConversationSystem } from './conversation';
 import { parseDecision, type Decision } from './parse';
 import { buildThinkMessages } from './prompt';
+import { SummarySystem } from './summary';
 
 export const THINK_MIN_MS = 30_000;
 export const THINK_MAX_MS = 60_000;
@@ -26,13 +28,18 @@ export class MindSystem {
   activeMs = 0;
   private lastEventSeq = 0;
   private pendingImportant = new Set<NpcId>();
+  private conversations: ConversationSystem;
+  private summaries: SummarySystem;
 
   constructor(
     private world: World,
     private gateway: AiGateway,
     private log: ObserverLog,
     private rng: Rng,
-  ) {}
+  ) {
+    this.conversations = new ConversationSystem(world, gateway, log);
+    this.summaries = new SummarySystem(world, gateway, log);
+  }
 
   /** Chamado a cada quadro com o tempo real decorrido. */
   update(realDtMs: number): void {
@@ -50,6 +57,8 @@ export class MindSystem {
         void this.think(npc, 'think', 3);
       }
     }
+    this.conversations.update();
+    this.summaries.update();
   }
 
   private scanImportantEvents(): void {
