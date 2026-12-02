@@ -1,0 +1,33 @@
+import type { ClockState } from './types';
+
+/** 20 s reais em 1x = 1 hora de jogo. */
+export const GAME_MS_PER_HOUR = 20_000;
+export const START_HOUR = 6;
+
+/** Avança o relógio e devolve o tempo de simulação aplicado (0 se pausado). */
+export function advanceClock(c: ClockState, realDtMs: number): number {
+  if (c.paused) return 0;
+  const simDt = realDtMs * c.speed;
+  c.simMs += simDt;
+  return simDt;
+}
+
+/** Minutos de jogo desde o dia 1 às 00:00. */
+export function gameMinutes(c: ClockState): number {
+  return START_HOUR * 60 + (c.simMs / GAME_MS_PER_HOUR) * 60;
+}
+
+export function hourOfDay(c: ClockState): number {
+  return (gameMinutes(c) / 60) % 24;
+}
+
+export function dayNumber(c: ClockState): number {
+  return Math.floor(gameMinutes(c) / (24 * 60)) + 1;
+}
+
+export function formatGameTime(c: ClockState): string {
+  const total = Math.floor(gameMinutes(c) + 1e-9);
+  const h = Math.floor(total / 60) % 24;
+  const m = total % 60;
+  return `Dia ${dayNumber(c)}, ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}

@@ -1,0 +1,113 @@
+import type { GameMap } from './map';
+
+export type { GameMap };
+
+/** Id de NPC. O rei é 'rei' e não está em world.npcs. */
+export type NpcId = string;
+export type LocationId = string;
+
+/** Posição em tiles (float). */
+export interface Vec2 { x: number; y: number }
+
+/** Traços de personalidade, 0..100. */
+export interface Traits {
+  lealdade: number;
+  ganancia: number;
+  ambicao: number;
+  honestidade: number;
+  coragem: number;
+  compaixao: number;
+  vaidade: number;
+}
+
+/** fome: 0 (saciado)..100; energia: 100 (descansado)..0. */
+export interface Needs { fome: number; energia: number }
+
+/** afinidade -100..100; demais 0..100. */
+export interface Relation { afinidade: number; confianca: number; medo: number; romance: number }
+
+export type MemorySource = 'vivido' | 'visto' | 'ouvido';
+
+export interface MemoryEntry {
+  id: string;
+  timeMin: number;
+  text: string;
+  importance: number;
+  source: MemorySource;
+  fromNpcId?: NpcId;
+  eventId?: string;
+}
+
+export interface PlannedAction { tipo: string; params: Record<string, string | number> }
+
+export type TaskPhase = 'moving' | 'performing' | 'waiting';
+
+export interface ActiveTask {
+  action: PlannedAction;
+  fromPlan: boolean;
+  phase: TaskPhase;
+  target: Vec2;
+  remainingMs: number;
+  elapsedMs: number;
+}
+
+export interface MindState {
+  persona: string;
+  bio: string;
+  summary: string;
+  currentThought: string;
+  intention: string;
+  plan: PlannedAction[];
+  thinking: boolean;
+  nextThinkAtMs: number;
+  lastImportantTriggerMs: number;
+}
+
+export interface Npc {
+  id: NpcId;
+  name: string;
+  age: number;
+  role: string;
+  home: LocationId;
+  workplace: LocationId;
+  pos: Vec2;
+  traits: Traits;
+  needs: Needs;
+  purse: number;
+  alive: boolean;
+  memories: MemoryEntry[];
+  relations: Record<NpcId, Relation>;
+  task: ActiveTask | null;
+  mind: MindState | null;
+}
+
+export type Visibility = 'publico' | 'discreto' | 'secreto';
+
+export interface WorldEvent {
+  id: string;
+  timeMin: number;
+  kind: string;
+  actorId: NpcId;
+  targetId?: NpcId;
+  pos: Vec2;
+  visibility: Visibility;
+  importance: number;
+  description: string;
+}
+
+export interface PendingConversation { id: string; aId: NpcId; bId: NpcId; objetivo: string; startedAtSimMs: number }
+
+export interface SpeechBubble { npcId: NpcId; text: string; untilSimMs: number }
+
+export interface ClockState { simMs: number; speed: 1 | 2 | 3; paused: boolean }
+
+export interface World {
+  clock: ClockState;
+  map: GameMap;
+  npcs: Record<NpcId, Npc>;
+  events: WorldEvent[];
+  pendingConversations: PendingConversation[];
+  bubbles: SpeechBubble[];
+  rngState: number;
+  nextId: number;
+}
