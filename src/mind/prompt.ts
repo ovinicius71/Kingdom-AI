@@ -1,0 +1,110 @@
+import type { ChatMessage } from '../ai/types';
+import { ACTIONS } from '../sim/actions/catalog';
+import { formatGameMinutes, formatGameTime, gameMinutes } from '../sim/clock';
+import { distance, locationAt, VISION_RADIUS } from '../sim/map';
+import { selectRelevantMemories } from '../sim/memory';
+import { describeRelation, getRelation } from '../sim/relations';
+import type { Npc, PlannedAction, World } from '../sim/types';
+
+export const KNOWN_PEOPLE = 8;
+
+function fomeText(v: number): string {
+  if (v < 30) return 'sem fome';
+  if (v < 60) return 'com um pouco de fome';
+  if (v < 90) return 'com fome';
+  return 'faminto';
+}
+
+function energiaText(v: number): string {
+  if (v > 70) return 'disposto';
+  if (v > 30) return 'cansado';
+  return 'exausto';
+}
+
+export function describeAction(world: World, a: PlannedAction): string {
+  const parts = Object.entries(a.params).map(([k, v]) => {
+    if (k === 'alvo') return `alvo: ${world.npcs[String(v)]?.name ?? v}`;
+    if (k === 'local') return `local: ${world.map.locations[String(v)]?.name ?? v}`;
+    return `${k}: ${v}`;
+  });
+  return parts.length ? `${a.tipo} (${parts.join(', ')})` : a.tipo;
+}
+
+const intensity = (npc: Npc, id: string) => {
+  const r = getRelation(npc, id);
+  return Math.abs(r.afinidade) + r.romance + r.medo;
+};
+
+export function buildThinkMessages(world: World, npc: Npc): ChatMessage[] {
+  const mind = npc.mind;
+  const now = gameMinutes(world.clock);
+
+  const system = [
+    `Você é ${npc.name}, ${npc.role} de um reino medieval. Você tem ${npc.age} anos.`,
+    mind?.persona ? `Jeito de ser: ${mind.persona}` : '',
+    mind?.bio ? `Sua história: ${mind.bio}` : '',
+    '',
+    'Regras:',
+    '- Você só sabe o que está nas suas memórias e o que vê agora. Não invente fatos que não viveu.',
+    '- Aja de acordo com sua personalidade e seus interesses, inclusive contra o rei, se fizer sentido para você.',
+    '- Escolha de 1 a 3 ações do catálogo, na ordem em que vai fazê-las.',
+    '- Use os ids exatos das pessoas e dos locais.',
+    '- Escreva tudo em português do Brasil.',
+    '- Responda APENAS com o JSON no formato pedido, sem texto antes ou depois.',
+  ]
+    .join('\n');
+
+  const here = locationAt(world.map, npc.pos);
+  const agora = [
+    `- Hora: ${formatGameTime(world.clock)}`,
+    `- Onde você está: ${here?.name ?? 'pelas ruas da vila'}`,
+    `- Como está: ${fomeText(npc.needs.fome)}, ${energiaText(npc.needs.energia)}`,
+    `- Seu ouro: ${npc.purse}`,
+    `- Fazendo agora: ${npc.task ? describeAction(world, npc.task.action) : 'nada'}`,
+  ];
+
+  const nearby = Object.values(world.npcs)
+    .filter((n) => n.alive && n.id !== npc.id && distance(n.pos, npc.pos) <= VISION_RADIUS)
+    .map((n) => `- ${n.id}: ${n.name}, ${n.role}${n.task ? ` (${n.task.action.tipo.replace(/_/g, ' ')})` : ''}`);
+
+  const known = Object.keys(npc.relations)
+    .filter((id) => id !== 'rei' && world.npcs[id]?.alive)
+    .sort((a, b) => intensity(npc, b) - intensity(npc, a))
+    .slice(0, KNOWN_PEOPLE)
+    .map((id) => `- ${id}: ${world.npcs[id].name}, ${world.npcs[id].role} — ${describeRelation(getRelation(npc, id))}`);
+  known.push(`- rei: o Rei — ${describeRelation(getRelation(npc, 'rei'))}`);
+
+  const memories = selectRelevantMemories(npc, now)
+    .sort((a, b) => a.timeMin - b.timeMin)
+    .map((m) => `- [${formatGameMinutes(m.timeMin)}] ${m.text}`);
+
+  const plan = mind?.plan.length ? mind.plan.map((a) => `- ${describeAction(world, a)}`) : ['- (nenhum)'];
+  if (mind?.intention) plan.unshift(`Intenção: ${mind.intention}`);
+
+  const actions = Object.values(ACTIONS).map((d) => `- ${d.tipo}(${d.params.map((p) => p.name).join(', ')}): ${d.descricao}`);
+  const locais = Object.values(world.map.locations)
+    .filter((l) => l.kind !== 'casa' || l.id === npc.home)
+    .map((l) => `${l.id}${l.id === npc.home ? ' (sua casa)' : ''}`)
+    .join(', ');
+
+  const formato = [
+    'Responda com este JSON:',
+    '{"pensamento": "o que você pensa de verdade, em primeira pessoa (privado)", "intencao": "resumo curto do que pretende", "acoes": [{"tipo": "conversar_com", "alvo": "id_da_pessoa", "objetivo": "..."}], "fala": "opcional: algo que você diz em voz alta agora"}',
+    'Cada ação tem "tipo" e os parâmetros listados no catálogo como campos do próprio objeto.',
+  ];
+
+  const user = [
+    '## Agora', ...agora, '',
+    '## Pessoas por perto', ...(nearby.length ? nearby : ['- ninguém']), '',
+    '## Pessoas que você conhece', ...known, '',
+    '## Suas memórias', ...(mind?.summary ? [`Resumo do passado: ${mind.summary}`] : []), ...(memories.length ? memories : ['- (nada marcante ainda)']), '',
+    '## Seu plano atual', ...plan, '',
+    '## Ações possíveis', ...actions, `Locais: ${locais}`, '',
+    '## Formato', ...formato,
+  ].join('\n');
+
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: user },
+  ];
+}

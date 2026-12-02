@@ -25,9 +25,14 @@ export function dayNumber(c: ClockState): number {
   return Math.floor(gameMinutes(c) / (24 * 60)) + 1;
 }
 
-export function formatGameTime(c: ClockState): string {
-  const total = Math.floor(gameMinutes(c) + 1e-9);
+/** Formata minutos de jogo (desde o dia 1 às 00:00) como "Dia N, HH:MM". */
+export function formatGameMinutes(minutes: number): string {
+  const total = Math.floor(minutes + 1e-9);
   const h = Math.floor(total / 60) % 24;
   const m = total % 60;
-  return `Dia ${dayNumber(c)}, ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  return `Dia ${Math.floor(total / (24 * 60)) + 1}, ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export function formatGameTime(c: ClockState): string {
+  return formatGameMinutes(gameMinutes(c));
 }
