@@ -76,6 +76,7 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
     rngState: rng.state(),
     nextId: 1,
     economy: createEconomy(),
+    seed,
     audiences: [],
     kingChats: {},
   };

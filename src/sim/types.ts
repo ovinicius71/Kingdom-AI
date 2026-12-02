@@ -138,6 +138,8 @@ export interface World {
   rngState: number;
   nextId: number;
   economy: EconomyState;
+  /** Seed do mundo (o mapa desenhado depende dela). */
+  seed: number;
   audiences: Audience[];
   /** Conversas do rei com cada súdito. */
   kingChats: Record<NpcId, ChatLine[]>;

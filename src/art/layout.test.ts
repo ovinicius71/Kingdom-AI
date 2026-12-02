@@ -1,0 +1,114 @@
+import { beforeEach, expect, test } from 'vitest';
+import { createWorld } from '../sim/world';
+import type { World } from '../sim/types';
+import { buildMapGrid, doorOf, isHiddenIndoors, visualSignature } from './layout';
+import { TILES } from './tiles';
+
+let w: World;
+beforeEach(() => {
+  w = createWorld(3);
+});
+const loc = (id: string) => w.map.locations[id];
+const at = (g: string[][], x: number, y: number) => g[y][x];
+
+test('grid 64×48, todas as chaves existem, determinístico', () => {
+  const g = buildMapGrid(w, 'telhados');
+  expect(g).toHaveLength(48);
+  expect(g.every((r) => r.length === 64)).toBe(true);
+  for (const row of g) for (const k of row) expect(TILES[k], k).toBeDefined();
+  expect(buildMapGrid(w, 'telhados')).toEqual(g);
+  expect(buildMapGrid(createWorld(4), 'telhados')).not.toEqual(g);
+});
+
+test('telhados: castelo com torres/ameias no topo e casas com telhado', () => {
+  const g = buildMapGrid(w, 'telhados');
+  const c = loc('sala_do_trono').rect;
+  const top = g[c.y].slice(c.x, c.x + c.w);
+  expect(top).toContain('tower_top');
+  expect(top).toContain('battlement');
+  const h = loc('casa_1').rect;
+  expect(at(g, h.x, h.y)).toBe('roof');
+  const d = doorOf(loc('sala_do_trono'));
+  expect(at(g, d.x, d.y)).toBe('gate');
+});
+
+test('corte: interior de casa é piso de madeira e do castelo é piso de pedra', () => {
+  const g = buildMapGrid(w, 'corte');
+  const h = loc('casa_1').rect;
+  expect(at(g, h.x + 1, h.y + 1)).toBe('floor_wood');
+  const c = loc('sala_do_trono').rect;
+  expect(at(g, c.x + 3, c.y + 3)).toBe('floor_stone');
+});
+
+test('praça tem poço; caminho liga a porta de cada prédio ao poço', () => {
+  const g = buildMapGrid(w, 'telhados');
+  const p = loc('praca');
+  const wells: [number, number][] = [];
+  g.forEach((row, y) => row.forEach((k, x) => k === 'well' && wells.push([x, y])));
+  expect(wells).toHaveLength(1);
+  const [wx, wy] = wells[0];
+  expect(wx >= p.rect.x && wx < p.rect.x + p.rect.w && wy >= p.rect.y && wy < p.rect.y + p.rect.h).toBe(true);
+  const walk = (k: string) => k === 'path' || k === 'well';
+  const reach = new Set<string>([`${wx},${wy}`]);
+  const q: [number, number][] = [[wx, wy]];
+  while (q.length) {
+    const [x, y] = q.shift()!;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const X = x + dx, Y = y + dy;
+      if (X < 0 || Y < 0 || X >= 64 || Y >= 48 || reach.has(`${X},${Y}`) || !walk(g[Y][X])) continue;
+      reach.add(`${X},${Y}`);
+      q.push([X, Y]);
+    }
+  }
+  for (const l of Object.values(w.map.locations)) {
+    if (!['casa', 'castelo', 'igreja', 'quartel', 'prisao', 'taverna'].includes(l.kind)) continue;
+    const d = doorOf(l);
+    expect(reach.has(`${d.x},${d.y + 1}`), `porta de ${l.id}`).toBe(true);
+  }
+});
+
+test('campos refletem a lavoura', () => {
+  const f = loc('fazendas').rect;
+  const tileAt = () => buildMapGrid(w, 'telhados')[f.y + 3][f.x + 3];
+  expect(tileAt()).toBe('field_plowed');
+  Object.assign(w.economy.farm, { state: 'crescendo', growth: 20 });
+  expect(tileAt()).toBe('field_sprout');
+  Object.assign(w.economy.farm, { growth: 70 });
+  expect(tileAt()).toBe('field_grown');
+  Object.assign(w.economy.farm, { state: 'pronta', growth: 100 });
+  expect(tileAt()).toBe('field_ripe');
+});
+
+test('lote do celeiro: vazio, em obra (andaime) e pronto', () => {
+  const lotTile = () => buildMapGrid(w, 'telhados')[11][3];
+  expect(['grass', 'tall', 'bush', 'tree', 'path']).toContain(lotTile());
+  w.economy.buildings.celeiro = { id: 'celeiro', progressHours: 1, requiredHours: 24, effect: 1, done: false };
+  expect(lotTile()).toBe('scaffold');
+  w.economy.buildings.celeiro.done = true;
+  expect(lotTile()).toBe('barn_roof');
+});
+
+test('assinatura muda com lavoura, obras e modo; não muda com o tempo', () => {
+  const s0 = visualSignature(w, 'telhados');
+  w.clock.simMs += 1000;
+  expect(visualSignature(w, 'telhados')).toBe(s0);
+  expect(visualSignature(w, 'corte')).not.toBe(s0);
+  Object.assign(w.economy.farm, { state: 'crescendo', growth: 10 });
+  const s1 = visualSignature(w, 'telhados');
+  expect(s1).not.toBe(s0);
+  w.economy.farm.growth = 20;
+  expect(visualSignature(w, 'telhados')).toBe(s1);
+  w.economy.farm.growth = 60;
+  expect(visualSignature(w, 'telhados')).not.toBe(s1);
+  w.economy.buildings.moinho = { id: 'moinho', progressHours: 0, requiredHours: 36, effect: 1, done: false };
+  expect(visualSignature(w, 'telhados')).not.toBe(s1);
+});
+
+test('quem está dentro de prédio some no modo telhados, não no corte', () => {
+  const n = w.npcs.ferreiro;
+  n.pos = { ...loc('casa_1').entry };
+  expect(isHiddenIndoors(w, n, 'telhados')).toBe(true);
+  expect(isHiddenIndoors(w, n, 'corte')).toBe(false);
+  n.pos = { ...loc('praca').entry };
+  expect(isHiddenIndoors(w, n, 'telhados')).toBe(false);
+});

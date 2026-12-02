@@ -43,6 +43,7 @@ export function mkWorld(npcs: Npc[]): World {
     rngState: 1,
     nextId: 1,
     economy: createEconomy(),
+    seed: 1,
     audiences: [],
     kingChats: {},
   };
