@@ -18,6 +18,10 @@ export function defaultFakeResponder(messages: ChatMessage[]): string {
       resumo: '(falso) Uma conversa amigável.',
     });
   }
+  if (system.includes('MODO: investigacao')) {
+    const verdade = Math.random() < 0.6;
+    return JSON.stringify({ pensamento: '(falso) Vejamos o que convém contar.', relato_ao_rei: verdade ? '(falso) Contei tudo o que descobri.' : '(falso) Nada de suspeito, majestade.', contou_a_verdade: verdade });
+  }
   if (system.includes('MODO: ordem')) {
     const r = Math.random();
     const modo = r < 0.7 ? 'bem' : r < 0.9 ? 'desviar' : 'fingir';

@@ -1,4 +1,5 @@
 import { gameMinutes } from '../clock';
+import { addMemory } from '../memory';
 import { adjustRelation } from '../relations';
 import type { Npc, NpcId, World } from '../types';
 import { addAlert } from './alerts';
@@ -27,6 +28,7 @@ export const DECREE_CARGO: Record<DecreeKind, Cargo> = {
   banquete: 'chanceler',
   construir: 'mestre_obras',
   reprimir: 'capitao',
+  investigar: 'espiao',
 };
 
 /** Vivo e livre (nem preso, nem exilado, nem executado). */
@@ -80,6 +82,8 @@ export function describeDecree(d: Decree): string {
       return 'Reprimir os protestos';
     case 'banquete':
       return 'Dar um banquete';
+    case 'investigar':
+      return `Investigar ${d.nome}`;
   }
 }
 
@@ -123,6 +127,7 @@ function decreeError(world: World, d: Decree): string | null {
     if (gold < def.ouro) return `Falta ouro: ${def.nome} custa ${def.ouro}.`;
     if (wood < def.madeira) return `Falta madeira: ${def.nome} precisa de ${def.madeira}.`;
   }
+  if (d.kind === 'investigar' && !world.npcs[d.alvo]?.alive) return 'Não dá para investigar quem não está no reino.';
   if (d.kind === 'banquete') {
     if (food < BANQUET_FOOD) return `Falta comida: o banquete gasta ${BANQUET_FOOD}.`;
     if (gold < BANQUET_GOLD) return `Falta ouro: o banquete custa ${BANQUET_GOLD}.`;
@@ -245,6 +250,28 @@ export function applyOrderDecision(world: World, order: Order, dec: OrderDecisio
   }
 
   Object.assign(order, { status: 'executada', mode: modo, skimPct: modo === 'desviar' ? p * 100 : 0, relato: dec.relato, pensamento: dec.pensamento });
+}
+
+/** O que a simulação sabe de verdade sobre alguém (o espião descobre isto). */
+export function investigationFacts(world: World, alvoId: NpcId): string[] {
+  const facts: string[] = [];
+  const skim = world.economy.skimmedBy[alvoId] ?? 0;
+  if (skim > 0) facts.push(`Desviou ${Math.round(skim)} de ouro`);
+  for (const e of world.events) {
+    if (e.kind === 'assassinato' && e.actorId === alvoId && e.targetId) facts.push(`Matou ${world.npcs[e.targetId]?.name ?? e.targetId}`);
+  }
+  return facts.length ? facts : ['Nada de suspeito'];
+}
+
+/** Conclui uma investigação com o que o espião decidiu contar. */
+export function applyInvestigation(world: World, order: Order, d: { pensamento: string; relato: string; verdade: boolean }): void {
+  if (order.status !== 'aguardando' || order.decree.kind !== 'investigar') return;
+  const fatos = investigationFacts(world, order.decree.alvo);
+  const spy = order.responsibleId ? world.npcs[order.responsibleId] : undefined;
+  if (spy?.alive) {
+    addMemory(world, spy, { timeMin: gameMinutes(world.clock), text: `Investiguei ${order.decree.nome}: ${fatos.join('; ')}`, importance: 7, source: 'vivido' });
+  }
+  Object.assign(order, { status: 'executada', mode: d.verdade ? 'bem' : 'fingir', skimPct: 0, relato: d.relato, pensamento: d.pensamento, verdade: d.verdade, fatos });
 }
 
 /** Uma hora: entregas de comida que chegaram vão para o celeiro. */

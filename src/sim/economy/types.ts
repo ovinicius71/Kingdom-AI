@@ -33,7 +33,7 @@ export interface ActiveCrisis { id: CrisisId; untilMin: number }
 
 export interface LedgerEntry { timeMin: number; descricao: string; declarado: number; real: number }
 
-export type DecreeKind = 'impostos' | 'cultura' | 'racionamento' | 'comprar_comida' | 'construir' | 'reprimir' | 'banquete';
+export type DecreeKind = 'impostos' | 'cultura' | 'racionamento' | 'comprar_comida' | 'construir' | 'reprimir' | 'banquete' | 'investigar';
 export type Decree =
   | { kind: 'impostos'; level: TaxLevel }
   | { kind: 'cultura'; crop: CropId }
@@ -41,7 +41,8 @@ export type Decree =
   | { kind: 'comprar_comida'; verba: number }
   | { kind: 'construir'; building: BuildingId }
   | { kind: 'reprimir' }
-  | { kind: 'banquete' };
+  | { kind: 'banquete' }
+  | { kind: 'investigar'; alvo: NpcId; nome: string };
 
 export type OrderMode = 'bem' | 'parcial' | 'fingir' | 'desviar';
 
@@ -55,6 +56,10 @@ export interface Order {
   skimPct?: number;
   relato?: string;
   pensamento?: string;
+  /** Investigação: o espião contou a verdade? (só o observador vê) */
+  verdade?: boolean;
+  /** Investigação: os fatos reais encontrados. */
+  fatos?: string[];
 }
 
 export interface Alert { timeMin: number; text: string }

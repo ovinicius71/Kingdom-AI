@@ -6,10 +6,10 @@ import { witnessesOf } from '../sim/events';
 import type { Rng } from '../sim/rng';
 import { isCriticalHunger } from '../sim/routine';
 import type { Npc, NpcId, World } from '../sim/types';
-import { applyOrderDecision, describeDecree, reassignOrphanOrders } from '../sim/economy/orders';
+import { applyInvestigation, applyOrderDecision, describeDecree, reassignOrphanOrders } from '../sim/economy/orders';
 import type { Order } from '../sim/economy/types';
 import { ConversationSystem } from './conversation';
-import { buildOrderMessages, parseOrderDecision, type ParsedOrderDecision } from './order-decision';
+import { buildInvestigationMessages, buildOrderMessages, parseInvestigation, parseOrderDecision, type ParsedOrderDecision } from './order-decision';
 import { parseDecision, type Decision } from './parse';
 import { buildThinkMessages } from './prompt';
 import { SummarySystem } from './summary';
@@ -78,8 +78,51 @@ export class MindSystem {
       const npc = this.world.npcs[order.responsibleId];
       if (!npc?.alive) continue;
       this.ordersInFlight.add(order.id);
-      void this.decideOrder(order, npc);
+      if (order.decree.kind === 'investigar') void this.decideInvestigation(order, npc);
+      else void this.decideOrder(order, npc);
     }
+  }
+
+  private async decideInvestigation(order: Order, npc: Npc): Promise<void> {
+    const base = { kind: 'order', priority: 2, npcId: npc.id } as const;
+    const timeLabel = () => formatGameTime(this.world.clock);
+    let decision: { pensamento: string; relato: string; verdade: boolean } | null = null;
+    let provider: Parameters<ObserverLog['addThought']>[0]['provider'] = 'fake';
+    let model = '';
+    try {
+      const messages = buildInvestigationMessages(this.world, order, npc);
+      let res = await this.gateway.request({ ...base, messages });
+      let parsed = parseInvestigation(res.text);
+      if (!parsed.ok) {
+        res = await this.gateway.request({
+          ...base,
+          messages: [...messages, { role: 'assistant', content: res.text }, { role: 'user', content: `Sua resposta foi inválida: ${parsed.error}. Responda apenas com o JSON no formato pedido.` }],
+        });
+        parsed = parseInvestigation(res.text);
+      }
+      provider = res.provider;
+      model = res.model;
+      if (parsed.ok) decision = parsed.decision;
+      else this.log.addError({ timeLabel: timeLabel(), npcId: npc.id, message: `Investigação inválida: ${parsed.error}` });
+    } catch (e) {
+      this.log.addError({ timeLabel: timeLabel(), npcId: npc.id, message: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
+    } finally {
+      this.ordersInFlight.delete(order.id);
+    }
+    if (order.status !== 'aguardando' || order.responsibleId !== npc.id || !npc.alive) return;
+    const d = decision ?? { pensamento: '(sem decisão da IA)', relato: 'Não encontrei nada, majestade.', verdade: false };
+    applyInvestigation(this.world, order, d);
+    this.log.addThought({
+      timeLabel: timeLabel(),
+      npcId: npc.id,
+      kind: 'ordem',
+      pensamento: d.pensamento,
+      intencao: `${describeDecree(order.decree)} → ${d.verdade ? 'contou a verdade' : 'mentiu ou escondeu'}`,
+      acoes: [],
+      dropped: [],
+      provider,
+      model,
+    });
   }
 
   private async decideOrder(order: Order, npc: Npc): Promise<void> {
