@@ -8,6 +8,7 @@ import { OpenRouterProvider } from './ai/providers/openrouter';
 import type { LlmProvider, ProviderId } from './ai/types';
 import { MindSystem } from './mind/mind-system';
 import { ObserverLog } from './observer/log';
+import type { BuildingMode } from './art/layout';
 import { WorldScene } from './render/world-scene';
 import { advanceClock, formatGameTime } from './sim/clock';
 import { createRng } from './sim/rng';
@@ -81,6 +82,9 @@ const kingdom = mountKingdomPanel(document.getElementById('kingdom')!, world, {
 });
 mountGameOver(document.getElementById('game-over')!, world);
 
+const MODE_KEY = 'reino.modo';
+let mode: BuildingMode = localStorage.getItem(MODE_KEY) === 'corte' ? 'corte' : 'telhados';
+
 const togglePause = () => (world.clock.paused = !world.clock.paused);
 const setSpeed = (s: 1 | 2 | 3) => (world.clock.speed = s);
 
@@ -113,6 +117,7 @@ const scene = new WorldScene({
     mind.update(real);
   },
   getActiveTurns: () => mind.activeTurns(),
+  getMode: () => mode,
   onSelectNpc: (id) => {
     scene.selectNpc(id);
     observer.selectNpc(id);
@@ -123,7 +128,8 @@ const scene = new WorldScene({
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  backgroundColor: '#2a1f17',
+  backgroundColor: '#000000',
+  pixelArt: true,
   scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
   scene,
 });
