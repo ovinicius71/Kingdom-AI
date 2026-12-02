@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import type { LocationKind } from '../sim/map';
 import { BUILDINGS } from '../sim/economy/buildings';
 import type { BuildingId } from '../sim/economy/types';
-import type { NpcId, World } from '../sim/types';
+import type { Npc, NpcId, World } from '../sim/types';
+import { shortName } from './labels';
 
 /** Lotes fixos das construções no mapa (em tiles). */
 const BUILDING_LOTS: Record<BuildingId, { x: number; y: number; w: number; h: number }> = {
@@ -39,7 +40,7 @@ export interface WorldSceneDeps {
   getActiveTurns(): NpcId[];
 }
 
-interface NpcSprite { dot: Phaser.GameObjects.Arc; label: Phaser.GameObjects.Text | null; halo: Phaser.GameObjects.Arc | null }
+interface NpcSprite { dot: Phaser.GameObjects.Arc; label: Phaser.GameObjects.Text | null; halo: Phaser.GameObjects.Arc | null; isMind: boolean }
 
 export class WorldScene extends Phaser.Scene {
   private sprites = new Map<NpcId, NpcSprite>();
@@ -75,22 +76,7 @@ export class WorldScene extends Phaser.Scene {
       }
     }
 
-    for (const npc of Object.values(world.npcs)) {
-      const halo = npc.mind ? this.add.circle(0, 0, 14, 0xffd54a, 0.4).setStrokeStyle(3, 0xfff1b8, 1).setVisible(false) : null;
-      const dot = this.add.circle(0, 0, npc.mind ? 5 : 4, npc.mind ? SKIN : BG_NPC);
-      dot.setStrokeStyle(npc.mind ? 2 : 1, npc.mind ? GILT : 0xf3e9d2, npc.mind ? 1 : 0.7);
-      dot.setInteractive({ useHandCursor: true });
-      dot.on('pointerdown', (p: Phaser.Input.Pointer) => {
-        p.event.stopPropagation();
-        this.deps.onSelectNpc(npc.id);
-      });
-      const label = npc.mind
-        ? this.add
-            .text(0, 0, npc.name.split(' ').slice(-1)[0], { fontFamily: '"Alegreya Sans", system-ui, sans-serif', fontSize: '11px', color: '#fff8e6', stroke: '#1d140c', strokeThickness: 3 })
-            .setOrigin(0.5, 0)
-        : null;
-      this.sprites.set(npc.id, { dot, label, halo });
-    }
+    for (const npc of Object.values(world.npcs)) this.sprites.set(npc.id, this.makeSprite(npc));
 
     const cam = this.cameras.main;
     cam.setBounds(-w * 0.5, -h * 0.5, w * 2, h * 2);
@@ -112,6 +98,25 @@ export class WorldScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     this.deps.onTick(Math.min(delta, 250));
     this.sync();
+  }
+
+/** Bolinha do NPC: com mente = pele com borda dourada, nome e anel de "vez"; de fundo = ponto escuro. */
+  private makeSprite(npc: Npc): NpcSprite {
+    const isMind = !!npc.mind;
+    const halo = isMind ? this.add.circle(0, 0, 14, 0xffd54a, 0.4).setStrokeStyle(3, 0xfff1b8, 1).setVisible(false) : null;
+    const dot = this.add.circle(0, 0, isMind ? 5 : 4, isMind ? SKIN : BG_NPC);
+    dot.setStrokeStyle(isMind ? 2 : 1, isMind ? GILT : 0xf3e9d2, isMind ? 1 : 0.7);
+    dot.setInteractive({ useHandCursor: true });
+    dot.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      p.event.stopPropagation();
+      this.deps.onSelectNpc(npc.id);
+    });
+    const label = isMind
+      ? this.add
+          .text(0, 0, shortName(npc.name), { fontFamily: '"Alegreya Sans", system-ui, sans-serif', fontSize: '11px', color: '#fff8e6', stroke: '#1d140c', strokeThickness: 3 })
+          .setOrigin(0.5, 0)
+      : null;
+    return { dot, label, halo, isMind };
   }
 
   private syncBuildings(): void {
@@ -144,8 +149,17 @@ export class WorldScene extends Phaser.Scene {
     const now = world.clock.simMs;
     const active = new Set(this.deps.getActiveTurns());
     const pulse = 1 + 0.3 * Math.sin(this.time.now / 200);
-    for (const [id, s] of this.sprites) {
+    for (const [id, existing] of this.sprites) {
       const npc = world.npcs[id];
+      let s = existing;
+      if (!!npc.mind !== s.isMind) {
+        // ganhou mente (ex.: nomeado para um cargo): troca a bolinha pela de NPC com mente
+        s.dot.destroy();
+        s.label?.destroy();
+        s.halo?.destroy();
+        s = this.makeSprite(npc);
+        this.sprites.set(id, s);
+      }
       const x = npc.pos.x * TILE;
       const y = npc.pos.y * TILE;
       s.dot.setPosition(x, y).setVisible(npc.alive);

@@ -3,6 +3,7 @@ import { CARGO_NAMES, cargosOf, freeDeclaredGold, isFree, reassignOrphanOrders }
 import { spend } from './economy/treasury';
 import type { Cargo } from './economy/types';
 import { emitEvent, witnessesOf } from './events';
+import { promoteToMind } from './promotion';
 import { addMemory } from './memory';
 import { adjustRelation } from './relations';
 import type { Npc, NpcId, World, WorldEvent } from './types';
@@ -75,6 +76,7 @@ export function appoint(world: World, npcId: NpcId, cargo: Cargo): RoyalResult {
   const prev = c[cargo] ? world.npcs[c[cargo]!] : undefined;
   if (prev?.alive) loseCargo(world, prev, cargo);
   setCargo(world, cargo, npcId);
+  promoteToMind(n, cargo);
   remember(world, n, `O rei me nomeou ${CARGO_NAMES[cargo]}`, 7);
   adjustRelation(n, 'rei', { afinidade: 10 });
   proclaim(world, 'nomeacao', `O rei nomeou ${n.name} como ${CARGO_NAMES[cargo]}`, 6, n.id);
