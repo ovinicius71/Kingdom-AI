@@ -7,6 +7,7 @@
   --lapis: #4ac8e0;
   --oxblood: #9a5a30;
   --moss: #6aa040;
+  --danger: #9a3434; /* alertas e atos perigosos (fora da paleta do mapa de propósito) */
   --serif: 'IM Fell English', Georgia, serif;
   --sans: 'Alegreya Sans', system-ui, sans-serif;
 }
@@ -56,7 +57,7 @@ button:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
 .tb-title { font-family: var(--serif); font-size: 24px; color: var(--gilt); }
 .tb-clock { font-family: var(--serif); font-size: 18px; min-width: 190px; }
 .tb-controls { display: flex; gap: 4px; }
-.tb-warning { color: #ffd6c9; background: var(--oxblood); padding: 3px 10px; border-radius: 3px; }
+.tb-warning { color: #ffd6c9; background: var(--danger); padding: 3px 10px; border-radius: 3px; }
 .tb-meta { margin-left: auto; display: flex; gap: 16px; color: var(--vellum-dim); font-size: 14px; }
 .tb-cost { color: var(--vellum); font-variant-numeric: tabular-nums; }
 
@@ -89,7 +90,7 @@ button:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
 .ob-body ul { margin: 0; padding-left: 18px; }
 .ob-body li { margin: 2px 0; }
 .ob-body p { margin: 4px 0; }
-.ob-body blockquote { margin: 0; padding: 6px 10px; border-left: 3px solid var(--gilt); font-style: italic; background: rgba(201, 162, 39, 0.08); }
+.ob-body blockquote { margin: 0; padding: 6px 10px; border-left: 3px solid var(--gilt); font-style: italic; background: rgba(232, 176, 80, 0.08); }
 .ob-muted { color: var(--vellum-dim); font-size: 13px; }
 .ob-pick { display: flex; gap: 8px; align-items: center; color: var(--vellum-dim); }
 .ob-pick select { font: inherit; background: var(--oak-2); color: var(--vellum); border: 1px solid #3a4560; padding: 3px 6px; }
@@ -134,7 +135,7 @@ button:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
 .kg-muted { color: var(--vellum-dim); font-size: 13px; margin: 2px 0; }
 .kg-warn { color: #ffb4a3; font-weight: 700; }
 .kg-alerts { list-style: none; padding: 0; margin: 8px 0; }
-.kg-alerts li { padding: 4px 8px; margin: 3px 0; border-left: 3px solid var(--oxblood); background: rgba(154, 52, 52, 0.15); font-size: 14px; }
+.kg-alerts li { padding: 4px 8px; margin: 3px 0; border-left: 3px solid var(--danger); background: rgba(154, 52, 52, 0.15); font-size: 14px; }
 .kg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
 .kg-row > span { min-width: 110px; color: var(--vellum-dim); }
 .kg-row select, .kg-row input { font: inherit; background: var(--oak-2); color: var(--vellum); border: 1px solid #3a4560; padding: 3px 6px; max-width: 170px; }
@@ -148,7 +149,7 @@ button:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
 .ob-ledger td, .ob-ledger th { padding: 2px 4px; text-align: left; border-bottom: 1px solid #252d42; }
 
 /* ---------- Fim de jogo ---------- */
-.game-over { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20, 14, 9, 0.75); z-index: 10; }
+.game-over { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(13, 20, 36, 0.8); z-index: 10; }
 .game-over[hidden] { display: none; }
 .go-card { background: var(--oak); border: 2px solid var(--gilt); padding: 24px 28px; max-width: 520px; }
 .go-card h2 { font-family: var(--serif); font-weight: normal; color: var(--gilt); font-size: 28px; margin: 0 0 6px; }
@@ -156,12 +157,12 @@ button:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
 /* ---------- Ficha, chat e audiências ---------- */
 .kg-audiences h3 { color: var(--gilt); }
 .kg-aud-list { list-style: none; padding: 0; margin: 0 0 8px; }
-.kg-aud-list li { padding: 6px 8px; margin: 4px 0; border-left: 3px solid var(--gilt); background: rgba(201, 162, 39, 0.1); }
+.kg-aud-list li { padding: 6px 8px; margin: 4px 0; border-left: 3px solid var(--gilt); background: rgba(232, 176, 80, 0.1); }
 .kg-subject { border-top: 1px solid #3a4560; border-bottom: 1px solid #3a4560; margin: 10px 0; padding: 4px 0 10px; }
 .kg-subject h3 { color: var(--gilt); margin-top: 8px; }
 .kg-powers select { font: inherit; background: var(--oak-2); color: var(--vellum); border: 1px solid #3a4560; padding: 3px 6px; }
 .kg-powers input { width: 70px; font: inherit; background: var(--oak-2); color: var(--vellum); border: 1px solid #3a4560; padding: 3px 6px; }
-.kg-powers [data-royal='executar'], .kg-powers [data-royal='exilar'] { border-color: var(--oxblood); }
+.kg-powers [data-royal='executar'], .kg-powers [data-royal='exilar'] { border-color: var(--danger); }
 .kg-chat-log { list-style: none; padding: 0; margin: 8px 0; max-height: 220px; overflow-y: auto; }
 .kg-chat-log li { padding: 3px 0; }
 .kg-from-king { color: var(--gilt); }

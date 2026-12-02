@@ -132,3 +132,19 @@ test('começar uma obra só muda o próprio lote (nada mais no mapa)', () => {
     expect(diffs, `seed ${seed}`).toBe(0);
   }
 });
+
+test('telhados: quem está na clareira em volta do prédio aparece; quem está no prédio some', () => {
+  const g = buildMapGrid(w, 'telhados');
+  const i = loc('igreja').rect;
+  let grassCell: [number, number] | null = null;
+  let buildingCell: [number, number] | null = null;
+  for (let y = i.y; y < i.y + i.h; y++) for (let x = i.x; x < i.x + i.w; x++) {
+    if (g[y][x] === 'grass' && !grassCell) grassCell = [x, y];
+    if (g[y][x] === 'belfry' && !buildingCell) buildingCell = [x, y];
+  }
+  const n = w.npcs.sacerdote;
+  n.pos = { x: grassCell![0] + 0.5, y: grassCell![1] + 0.5 };
+  expect(isHiddenIndoors(w, n, 'telhados', g)).toBe(false);
+  n.pos = { x: buildingCell![0] + 0.5, y: buildingCell![1] + 0.5 };
+  expect(isHiddenIndoors(w, n, 'telhados', g)).toBe(true);
+});

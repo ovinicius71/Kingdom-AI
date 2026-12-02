@@ -41,10 +41,19 @@ export function visualSignature(world: World, mode: BuildingMode): string {
   return `${mode}|${f.state}|${f.growth >= 50 ? 1 : 0}|${obras}`;
 }
 
-export function isHiddenIndoors(world: World, npc: Npc, mode: BuildingMode): boolean {
+/** Tiles abertos (a clareira em volta dos prédios): quem está neles continua visível. */
+const OPEN_TILES = new Set(['grass', 'tall', 'bush', 'flowers', 'path']);
+
+/**
+ * No modo telhados, some quem está dentro de um local coberto. Com o grid desenhado,
+ * só conta quem está sobre o prédio, e não na clareira de grama do mesmo retângulo.
+ */
+export function isHiddenIndoors(world: World, npc: Npc, mode: BuildingMode, grid?: string[][]): boolean {
   if (mode !== 'telhados') return false;
   const l = locationAt(world.map, npc.pos);
-  return !!l && INDOOR_KINDS.includes(l.kind);
+  if (!l || !INDOOR_KINDS.includes(l.kind)) return false;
+  const t = grid?.[Math.floor(npc.pos.y)]?.[Math.floor(npc.pos.x)];
+  return !(t && OPEN_TILES.has(t));
 }
 
 // ---------- composição de cada local (plantas do protótipo "Noite") ----------

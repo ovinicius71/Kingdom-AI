@@ -5,7 +5,7 @@ import { CARGO_NAMES, cargosOf, describeDecree } from '../sim/economy/orders';
 import { kingdomSatisfaction } from '../sim/economy/satisfaction';
 import type { BuildingId, Cargo, CropId, Decree, TaxLevel, UnrestStage } from '../sim/economy/types';
 import { formatGameMinutes } from '../sim/clock';
-import { isHiddenIndoors, type BuildingMode } from '../art/layout';
+import { buildMapGrid, isHiddenIndoors, type BuildingMode } from '../art/layout';
 import { setHtmlIfChanged } from './safe-ui';
 import { locationAt } from '../sim/map';
 import type { NpcId, World } from '../sim/types';
@@ -120,9 +120,10 @@ export function subjectView(world: World, id: NpcId) {
 
 /** Todos os súditos com mente, para achar quem está dentro de casa (modo telhados). */
 export function peopleView(world: World, mode: BuildingMode): { id: NpcId; nome: string; onde: string; escondido: boolean }[] {
+  const grid = mode === 'telhados' ? buildMapGrid(world, mode) : undefined;
   return Object.values(world.npcs)
     .filter((n) => n.mind && n.alive)
-    .map((n) => ({ id: n.id, nome: n.name, onde: locationAt(world.map, n.pos)?.name ?? 'pelas ruas', escondido: isHiddenIndoors(world, n, mode) }))
+    .map((n) => ({ id: n.id, nome: n.name, onde: locationAt(world.map, n.pos)?.name ?? 'pelas ruas', escondido: isHiddenIndoors(world, n, mode, grid) }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
 }
 

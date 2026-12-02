@@ -31,6 +31,7 @@ export class WorldScene extends Phaser.Scene {
   private selected: NpcId | null = null;
   private frame!: Phaser.GameObjects.Rectangle;
   private signature = '';
+  private grid: string[][] | undefined;
   private dragging = false;
 
   constructor(private deps: WorldSceneDeps) {
@@ -118,7 +119,8 @@ export class WorldScene extends Phaser.Scene {
     const sig = visualSignature(this.deps.world, mode);
     if (sig === this.signature) return;
     this.signature = sig;
-    this.putTexture('map-bg', rasterGrid(buildMapGrid(this.deps.world, mode)));
+    this.grid = buildMapGrid(this.deps.world, mode);
+    this.putTexture('map-bg', rasterGrid(this.grid));
   }
 
   update(_time: number, delta: number): void {
@@ -166,7 +168,7 @@ export class WorldScene extends Phaser.Scene {
         s = this.makeSprite(npc);
         this.sprites.set(id, s);
       }
-      const visible = npc.alive && !isHiddenIndoors(world, npc, mode);
+      const visible = npc.alive && !isHiddenIndoors(world, npc, mode, this.grid);
       const x = Math.floor(npc.pos.x) * TILE;
       const y = Math.floor(npc.pos.y) * TILE;
       s.img.setPosition(x, y).setVisible(visible);
@@ -200,7 +202,7 @@ export class WorldScene extends Phaser.Scene {
         this.bubbles.set(id, t);
       }
       if (t.text !== text) t.setText(text);
-      t.setPosition(Math.floor(npc.pos.x) * TILE + TILE / 2, Math.floor(npc.pos.y) * TILE - 2).setVisible(npc.alive && !isHiddenIndoors(world, npc, mode));
+      t.setPosition(Math.floor(npc.pos.x) * TILE + TILE / 2, Math.floor(npc.pos.y) * TILE - 2).setVisible(npc.alive && !isHiddenIndoors(world, npc, mode, this.grid));
     }
   }
 
