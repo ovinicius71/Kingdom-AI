@@ -171,8 +171,39 @@ button:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
 .kg-chat-order { margin: 6px 0; padding: 0 8px; border-left: 3px solid var(--lapis); }
 
 /* ---------- Pessoas e modo dos prédios ---------- */
-.kg-people summary { cursor: pointer; font-family: var(--serif); font-size: 17px; color: var(--vellum-dim); margin: 16px 0 6px; }
-.kg-people-list { list-style: none; padding: 0; margin: 0; }
-.kg-people-list li { margin: 3px 0; }
-.kg-person { padding: 2px 8px; }
-.kg-person-sel { border-color: var(--gilt); color: var(--gilt); }
+
+/* ---------- Menu Personagens ---------- */
+.people-menu {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  background: rgba(13, 20, 36, 0.97);
+  border: 2px solid var(--gilt);
+  border-radius: 4px;
+  z-index: 6;
+}
+.people-menu[hidden] { display: none; }
+.pm-head { display: flex; align-items: center; justify-content: space-between; }
+.pm-head h2 { margin: 0; font-family: var(--serif); font-weight: normal; font-size: 21px; color: var(--gilt); }
+.pm-close { padding: 2px 8px; }
+.pm-search { font: inherit; background: var(--oak-2); color: var(--vellum); border: 1px solid #3a4560; padding: 6px 8px; border-radius: 3px; }
+.pm-search:focus-visible { outline: 2px solid var(--gilt); outline-offset: 1px; }
+.pm-all { color: var(--vellum-dim); font-size: 14px; display: flex; gap: 6px; align-items: center; }
+.pm-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; }
+.pm-list li { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid #252d42; }
+.pm-list li.pm-sel { background: rgba(232, 176, 80, 0.12); }
+.pm-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pm-name { color: var(--vellum); font-weight: normal; }
+.pm-sel .pm-name { color: var(--gilt); }
+.pm-cargo, .pm-where { color: var(--vellum-dim); font-size: 13px; }
+.pm-where { opacity: 0.8; }
+.pm-acts { display: flex; gap: 4px; flex-shrink: 0; }
+.pm-acts button { padding: 3px 8px; font-size: 13px; }
+.pm-empty { color: var(--vellum-dim); margin: 4px 0; }

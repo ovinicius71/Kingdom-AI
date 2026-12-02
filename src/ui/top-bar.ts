@@ -44,6 +44,7 @@ export interface TopBarDeps {
   onSpeed(speed: 1 | 2 | 3): void;
   onToggleObserver(): void;
   onToggleKingdom(): void;
+  onTogglePeople(): void;
   getMode(): 'telhados' | 'corte';
   onToggleMode(): void;
 }
@@ -52,6 +53,7 @@ export function mountTopBar(el: HTMLElement, deps: TopBarDeps): { refresh(): voi
   el.classList.add('top-bar');
   el.innerHTML = `
     <button type="button" class="tb-kingdom" data-act="kingdom" title="Tecla R">Reino</button>
+    <button type="button" class="tb-people" data-act="people" title="Tecla P">Personagens</button>
     <div class="tb-clock" aria-live="off"></div>
     <div class="tb-controls" role="group" aria-label="Tempo">
       <button type="button" data-act="pause" title="Espaço"></button>
@@ -74,6 +76,7 @@ export function mountTopBar(el: HTMLElement, deps: TopBarDeps): { refresh(): voi
     if (b.dataset.act === 'pause') deps.onTogglePause();
     else if (b.dataset.act === 'observer') deps.onToggleObserver();
     else if (b.dataset.act === 'kingdom') deps.onToggleKingdom();
+    else if (b.dataset.act === 'people') deps.onTogglePeople();
     else if (b.dataset.act === 'mode') deps.onToggleMode();
     else if (b.dataset.speed) deps.onSpeed(Number(b.dataset.speed) as 1 | 2 | 3);
     refresh();

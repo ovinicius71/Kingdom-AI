@@ -31,7 +31,7 @@ const FIXED: [LocationId, string, LocationKind, number, number, number, number][
   ['mercado', 'Mercado', 'mercado', 40, 14, 8, 8],
   ['fazendas', 'Fazendas', 'fazenda', 2, 34, 28, 12],
   // mansões da corte no canto sudeste (casa chique com jardim)
-  ['mansao_1', 'Mansão do Chanceler', 'mansao', 34, 35, 8, 7],
+  ['mansao_1', 'Mansão de Otávio', 'mansao', 34, 35, 8, 7],
   ['mansao_2', 'Mansão de Aldric', 'mansao', 44, 35, 8, 7],
   ['mansao_3', 'Mansão de Severino', 'mansao', 54, 35, 8, 7],
 ];

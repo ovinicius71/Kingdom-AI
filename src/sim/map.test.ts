@@ -42,6 +42,15 @@ test('findLocation ignora caixa e acento', () => {
   expect(findLocation(map, 'Lua')).toBeNull();
 });
 
+test('nomes das mansões cabem no mapa sem encostar no vizinho (com 1 tile de folga)', () => {
+  const ms = ['mansao_1', 'mansao_2', 'mansao_3'].map((id) => map.locations[id]);
+  for (let i = 0; i + 1 < ms.length; i++) {
+    const letters = ms[i].name.normalize('NFD').replace(/\p{Diacritic}/gu, '').length;
+    // no mapa: tile = 16 px e letra = 8 px (2 letras por tile); pede 1 tile de folga
+    expect(ms[i].rect.x * 2 + letters + 2, ms[i].name).toBeLessThanOrEqual(ms[i + 1].rect.x * 2);
+  }
+});
+
 test('três mansões no canto sudeste, sem encostar nas casas nem nas fazendas', () => {
   for (const id of ['mansao_1', 'mansao_2', 'mansao_3']) {
     const m = map.locations[id];

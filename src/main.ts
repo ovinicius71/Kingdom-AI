@@ -23,6 +23,7 @@ import { mountGameOver } from './ui/game-over';
 import { mountKingdomPanel } from './ui/kingdom-panel';
 import { mountObserverPanel } from './ui/observer-panel';
 import { mountTopBar } from './ui/top-bar';
+import { mountPeopleMenu } from './ui/people-menu';
 
 const cfg = readAiConfig();
 const seed = Date.now() % 1e9;
@@ -45,7 +46,7 @@ gateway.onCall = (c) => log.addCall(c);
 const mind = new MindSystem(world, gateway, log, createRng(seed + 1));
 
 const app = document.getElementById('app')!;
-app.innerHTML = '<header id="top-bar"></header><main id="game"><aside id="kingdom"></aside><aside id="observer"></aside><div id="game-over"></div></main>';
+app.innerHTML = '<header id="top-bar"></header><main id="game"><aside id="kingdom"></aside><aside id="observer"></aside><div id="people"></div><div id="game-over"></div></main>';
 
 const observer = mountObserverPanel(document.getElementById('observer')!, world, log);
 const err = (r: RoyalResult | { ok: true } | { ok: false; error: string }) => (r.ok ? null : r.error);
@@ -122,6 +123,7 @@ const topBar = mountTopBar(document.getElementById('top-bar')!, {
   onSpeed: setSpeed,
   onToggleObserver: () => observer.toggle(),
   onToggleKingdom: () => kingdom.toggle(),
+  onTogglePeople: () => people.toggle(),
   getMode: () => mode,
   onToggleMode: toggleMode,
 });
@@ -137,8 +139,26 @@ const scene = new WorldScene({
   onSelectNpc: (id) => selectEverywhere(id),
 });
 
+let selectedId: string | null = null;
+
+/** Menu Personagens: escolher alguém pelo nome ou cargo e abrir a ficha ou o observador. */
+const people = mountPeopleMenu(document.getElementById('people')!, {
+  world,
+  mode: () => mode,
+  selected: () => selectedId,
+  onFicha: (id) => {
+    selectEverywhere(id);
+    kingdom.show();
+  },
+  onObservar: (id) => {
+    selectEverywhere(id);
+    observer.show();
+  },
+});
+
 /** Seleciona a pessoa no mapa, no observador e na ficha do rei. */
 function selectEverywhere(id: string): void {
+  selectedId = id;
   scene.selectNpc(id);
   observer.selectNpc(id);
   kingdom.selectNpc(id);
@@ -163,6 +183,10 @@ window.addEventListener('keydown', (e) => {
   else if (e.key.toLowerCase() === 'o') observer.toggle();
   else if (e.key.toLowerCase() === 'r') kingdom.toggle();
   else if (e.key.toLowerCase() === 't') toggleMode();
+  else if (e.key.toLowerCase() === 'p') {
+    e.preventDefault(); // senão o P vira letra na busca que acabou de ganhar o foco
+    people.toggle();
+  }
   else return;
   topBar.refresh();
 });

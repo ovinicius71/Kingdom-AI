@@ -5,9 +5,8 @@ import { CARGO_NAMES, cargosOf, describeDecree } from '../sim/economy/orders';
 import { kingdomSatisfaction } from '../sim/economy/satisfaction';
 import type { BuildingId, Cargo, CropId, Decree, TaxLevel, UnrestStage } from '../sim/economy/types';
 import { formatGameMinutes } from '../sim/clock';
-import { buildMapGrid, isHiddenIndoors, type BuildingMode } from '../art/layout';
+import type { BuildingMode } from '../art/layout';
 import { setHtmlIfChanged } from './safe-ui';
-import { locationAt } from '../sim/map';
 import type { NpcId, World } from '../sim/types';
 
 const STAGE_NAMES: Record<UnrestStage, string> = { calmo: 'calmo', agitacao: 'agitado', protesto: 'em protesto', revolta: 'em revolta' };
@@ -118,15 +117,6 @@ export function subjectView(world: World, id: NpcId) {
   };
 }
 
-/** Todos os súditos com mente, para achar quem está dentro de casa (modo telhados). */
-export function peopleView(world: World, mode: BuildingMode): { id: NpcId; nome: string; onde: string; escondido: boolean }[] {
-  const grid = mode === 'telhados' ? buildMapGrid(world, mode) : undefined;
-  return Object.values(world.npcs)
-    .filter((n) => n.mind && n.alive)
-    .map((n) => ({ id: n.id, nome: n.name, onde: locationAt(world.map, n.pos)?.name ?? 'pelas ruas', escondido: isHiddenIndoors(world, n, mode, grid) }))
-    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-}
-
 export function audiencesView(world: World): { id: string; nome: string; motivo: string }[] {
   return world.audiences.filter((a) => a.status === 'pendente').map((a) => ({ id: a.id, nome: world.npcs[a.npcId]?.name ?? a.npcId, motivo: a.motivo }));
 }
@@ -208,11 +198,9 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
       <div class="kg-row"><button type="button" data-act="repress">Reprimir protestos</button><button type="button" data-act="banquet">Dar um banquete</button></div>
       <p class="kg-feedback kg-decree-feedback" role="status"></p>
     </section>
-    <section><h3>Ordens</h3><ol class="kg-orders"></ol></section>
-    <details class="kg-people"><summary>Pessoas</summary><ul class="kg-people-list"></ul></details>`;
+    <section><h3>Ordens</h3><ol class="kg-orders"></ol></section>`;
   const q = <T extends HTMLElement>(s: string) => el.querySelector(s) as T;
   const decreeFeedback = q<HTMLParagraphElement>('.kg-decree-feedback');
-  q<HTMLDetailsElement>('.kg-people').addEventListener('toggle', () => renderPeople());
 
   const send = (d: Decree) => {
     const err = deps.issue(d);
@@ -252,11 +240,6 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
         else selectNpc(npcId);
       }
       return render();
-    }
-    if (b.dataset.person) {
-      if (deps.select) deps.select(b.dataset.person);
-      else selectNpc(b.dataset.person);
-      return;
     }
     if (b.dataset.dismiss) {
       deps.dismiss(b.dataset.dismiss);
@@ -355,17 +338,8 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
     }
   }
 
-  function renderPeople(): void {
-    const box = q<HTMLDetailsElement>('.kg-people');
-    if (!box.open) return; // só redesenha aberta (evita engolir cliques à toa)
-    setHtmlIfChanged(q<HTMLElement>('.kg-people-list'), peopleView(world, deps.mode())
-      .map((p) => `<li><button type="button" data-person="${esc(p.id)}" class="kg-person${p.id === selected ? ' kg-person-sel' : ''}">${esc(p.nome)}</button> <span class="kg-muted">${esc(p.onde)}${p.escondido ? ' (dentro)' : ''}</span></li>`)
-      .join(''));
-  }
-
   function render(): void {
     if (!visible) return;
-    renderPeople();
     if (confirming && !isConfirmFresh(confirmingAt, Date.now())) confirming = null;
     renderAudiences();
     renderSubject();
