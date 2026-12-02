@@ -70,6 +70,7 @@ const scene = new WorldScene({
     stepWorld(world, advanceClock(world.clock, real));
     mind.update(real);
   },
+  getActiveTurns: () => mind.activeTurns(),
   onSelectNpc: (id) => {
     scene.selectNpc(id);
     observer.selectNpc(id);

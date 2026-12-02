@@ -202,22 +202,23 @@ test('intervalo considera a fila da nuvem (modo só nuvem)', async () => {
   expect(npc.mind!.nextThinkAtMs - ms.activeMs).toBeGreaterThanOrEqual(60_000);
 });
 
-test('no máximo 3 NPCs com a vez ao mesmo tempo', () => {
+test('no máximo 4 NPCs com a vez ao mesmo tempo', () => {
   for (const n of Object.values(w.npcs)) if (n.mind) n.mind.nextThinkAtMs = 0;
   ms.update(16);
   expect(ms.activeTurns()).toHaveLength(MAX_ACTIVE_TURNS);
-  expect(Object.values(w.npcs).filter((n) => n.mind?.thinking)).toHaveLength(3);
+  expect(MAX_ACTIVE_TURNS).toBe(4);
+  expect(Object.values(w.npcs).filter((n) => n.mind?.thinking)).toHaveLength(4);
 });
 
 test('quando um termina, a vez passa para quem espera há mais tempo', async () => {
-  const ids = ['aldric', 'padeira', 'ferreiro', 'chanceler', 'campones'];
+  const ids = ['aldric', 'padeira', 'ferreiro', 'chanceler', 'campones', 'sacerdote'];
   ids.forEach((id, i) => (w.npcs[id].mind!.nextThinkAtMs = i));
   ms.update(16);
-  expect(ms.activeTurns().sort()).toEqual(['aldric', 'ferreiro', 'padeira']);
+  expect(ms.activeTurns().sort()).toEqual(['aldric', 'chanceler', 'ferreiro', 'padeira']);
   await flush();
   finishTurn(w.npcs.padeira);
   ms.update(16);
-  expect(ms.activeTurns().sort()).toEqual(['aldric', 'chanceler', 'ferreiro']);
+  expect(ms.activeTurns().sort()).toEqual(['aldric', 'campones', 'chanceler', 'ferreiro']);
 });
 
 test('quem segue o plano mantém a vez; vez longa expira em 90 s', async () => {

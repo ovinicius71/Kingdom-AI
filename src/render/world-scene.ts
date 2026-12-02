@@ -26,9 +26,11 @@ export interface WorldSceneDeps {
   world: World;
   onTick(realDtMs: number): void;
   onSelectNpc(id: NpcId): void;
+  /** NPCs com a vez agora (ganham um anel dourado pulsando). */
+  getActiveTurns(): NpcId[];
 }
 
-interface NpcSprite { dot: Phaser.GameObjects.Arc; label: Phaser.GameObjects.Text | null }
+interface NpcSprite { dot: Phaser.GameObjects.Arc; label: Phaser.GameObjects.Text | null; halo: Phaser.GameObjects.Arc | null }
 
 export class WorldScene extends Phaser.Scene {
   private sprites = new Map<NpcId, NpcSprite>();
@@ -64,6 +66,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     for (const npc of Object.values(world.npcs)) {
+      const halo = npc.mind ? this.add.circle(0, 0, 14, 0xffd54a, 0.4).setStrokeStyle(3, 0xfff1b8, 1).setVisible(false) : null;
       const dot = this.add.circle(0, 0, npc.mind ? 5 : 4, npc.mind ? SKIN : BG_NPC);
       dot.setStrokeStyle(npc.mind ? 2 : 1, npc.mind ? GILT : 0xf3e9d2, npc.mind ? 1 : 0.7);
       dot.setInteractive({ useHandCursor: true });
@@ -76,7 +79,7 @@ export class WorldScene extends Phaser.Scene {
             .text(0, 0, npc.name.split(' ').slice(-1)[0], { fontFamily: '"Alegreya Sans", system-ui, sans-serif', fontSize: '11px', color: '#fff8e6', stroke: '#1d140c', strokeThickness: 3 })
             .setOrigin(0.5, 0)
         : null;
-      this.sprites.set(npc.id, { dot, label });
+      this.sprites.set(npc.id, { dot, label, halo });
     }
 
     const cam = this.cameras.main;
@@ -104,6 +107,8 @@ export class WorldScene extends Phaser.Scene {
   private sync(): void {
     const { world } = this.deps;
     const now = world.clock.simMs;
+    const active = new Set(this.deps.getActiveTurns());
+    const pulse = 1 + 0.3 * Math.sin(this.time.now / 200);
     for (const [id, s] of this.sprites) {
       const npc = world.npcs[id];
       const x = npc.pos.x * TILE;
@@ -111,17 +116,18 @@ export class WorldScene extends Phaser.Scene {
       s.dot.setPosition(x, y).setVisible(npc.alive);
       if (npc.mind) s.dot.setStrokeStyle(2, id === this.selected ? LAPIS : GILT);
       s.label?.setPosition(x, y + 7).setVisible(npc.alive);
+      s.halo?.setPosition(x, y).setVisible(npc.alive && active.has(id)).setScale(pulse);
     }
 
-    const active = new Map<NpcId, string>();
-    for (const b of world.bubbles) if ((b.fromSimMs ?? 0) <= now && now < b.untilSimMs) active.set(b.npcId, b.text);
+    const speaking = new Map<NpcId, string>();
+    for (const b of world.bubbles) if ((b.fromSimMs ?? 0) <= now && now < b.untilSimMs) speaking.set(b.npcId, b.text);
     for (const [id, t] of this.bubbles) {
-      if (!active.has(id)) {
+      if (!speaking.has(id)) {
         t.destroy();
         this.bubbles.delete(id);
       }
     }
-    for (const [id, text] of active) {
+    for (const [id, text] of speaking) {
       const npc = world.npcs[id];
       let t = this.bubbles.get(id);
       if (!t) {

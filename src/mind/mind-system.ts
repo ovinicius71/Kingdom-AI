@@ -17,7 +17,7 @@ export const IMPORTANT_THRESHOLD = 7;
 export const IMPORTANT_COOLDOWN_MS = 10_000;
 export const BUBBLE_MS = 4000;
 /** Quantos NPCs têm "a vez" (pensam e agem) ao mesmo tempo. */
-export const MAX_ACTIVE_TURNS = 3;
+export const MAX_ACTIVE_TURNS = 4;
 /** Uma vez dura no máximo isto (tempo real ativo); depois passa adiante. */
 export const TURN_MAX_MS = 90_000;
 
