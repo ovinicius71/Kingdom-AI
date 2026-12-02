@@ -1,8 +1,80 @@
-import { stepToward } from '../map';
-import type { Npc, PlannedAction, World } from '../types';
+import { addMemory } from '../memory';
+import { gameMinutes } from '../clock';
+import { distance, findLocation, INTERACT_DIST, normalizeKey, stepToward } from '../map';
+import type { Npc, NpcId, PlannedAction, World } from '../types';
 import { ACTIONS } from './catalog';
 
 export const TARGET_TIMEOUT_MS = 30_000;
+
+const TITLES = new Set(['barao', 'baronesa', 'chanceler', 'capita', 'capitao', 'padre', 'mestre', 'lorde', 'lady', 'principe', 'princesa', 'rei', 'rainha', 'dom', 'dona', 'senhor', 'senhora', 'sir']);
+
+function nameKeys(n: Npc): string[] {
+  const full = normalizeKey(n.name.replace(/\(.*?\)/g, ''));
+  const words = full.split('_').filter(Boolean);
+  const untitled = words.filter((w) => !TITLES.has(w));
+  const keys = [n.id, full, untitled.join('_')];
+  if (untitled[0]) keys.push(untitled[0]);
+  return keys;
+}
+
+/** Acha um NPC vivo pelo id, nome completo, nome sem título ou primeiro nome (sem diferenciar caixa e acento). */
+export function resolveNpc(world: World, query: string, exceptId?: NpcId): Npc | null {
+  const q = normalizeKey(query);
+  if (!q) return null;
+  const candidates = Object.values(world.npcs).filter((n) => n.alive && n.id !== exceptId && nameKeys(n).includes(q));
+  // em caso de nomes repetidos, NPCs com mente têm preferência
+  return candidates.find((n) => n.mind) ?? candidates[0] ?? null;
+}
+
+export type RawAction = { tipo?: unknown } & Record<string, unknown>;
+
+export function validateAction(
+  world: World,
+  actor: Npc,
+  raw: RawAction,
+): { ok: true; action: PlannedAction } | { ok: false; error: string } {
+  const tipo = typeof raw.tipo === 'string' ? raw.tipo.trim() : '';
+  const def = ACTIONS[tipo];
+  if (!def) return { ok: false, error: `ação desconhecida: "${String(raw.tipo)}"` };
+  const nested = raw.params && typeof raw.params === 'object' ? (raw.params as Record<string, unknown>) : {};
+  const src: Record<string, unknown> = { ...nested, ...raw };
+  const params: Record<string, string | number> = {};
+
+  for (const spec of def.params) {
+    const v = src[spec.name];
+    if (v === undefined || v === null || v === '') {
+      if (spec.required) return { ok: false, error: `${tipo}: falta o parâmetro "${spec.name}"` };
+      continue;
+    }
+    switch (spec.kind) {
+      case 'npc': {
+        const n = resolveNpc(world, String(v));
+        if (!n) return { ok: false, error: `${tipo}: pessoa não encontrada "${String(v)}"` };
+        if (n.id === actor.id) return { ok: false, error: `${tipo}: o alvo não pode ser você mesmo` };
+        params[spec.name] = n.id;
+        break;
+      }
+      case 'location': {
+        const l = findLocation(world.map, String(v));
+        if (!l) return { ok: false, error: `${tipo}: local não encontrado "${String(v)}"` };
+        params[spec.name] = l.id;
+        break;
+      }
+      case 'gold': {
+        const g = Math.floor(Number(v));
+        if (!Number.isFinite(g) || g <= 0) return { ok: false, error: `${tipo}: valor inválido "${String(v)}"` };
+        params[spec.name] = g;
+        break;
+      }
+      case 'text':
+        params[spec.name] = String(v).slice(0, 300);
+        break;
+    }
+  }
+  const check = def.validate?.(world, actor, params);
+  if (check) return { ok: false, error: `${tipo}: ${check}` };
+  return { ok: true, action: { tipo, params } };
+}
 
 export function startTask(world: World, npc: Npc, action: PlannedAction, fromPlan: boolean): void {
   const def = ACTIONS[action.tipo];
@@ -11,8 +83,18 @@ export function startTask(world: World, npc: Npc, action: PlannedAction, fromPla
     return;
   }
   const dest = def.destination(world, npc, action.params);
-  const target = dest?.kind === 'pos' ? dest.pos : dest?.kind === 'npc' ? { ...world.npcs[dest.id].pos } : { ...npc.pos };
+  const targetNpc = dest?.kind === 'npc' ? world.npcs[dest.id] : undefined;
+  if (dest?.kind === 'npc' && !targetNpc?.alive) {
+    npc.task = null;
+    return;
+  }
+  const target = dest?.kind === 'pos' ? dest.pos : targetNpc ? { ...targetNpc.pos } : { ...npc.pos };
   npc.task = { action, fromPlan, phase: dest ? 'moving' : 'performing', target, remainingMs: def.durationMs, elapsedMs: 0 };
+}
+
+function abandon(world: World, npc: Npc, why: string): void {
+  addMemory(world, npc, { timeMin: gameMinutes(world.clock), text: `Não consegui ${why}`, importance: 2, source: 'vivido' });
+  npc.task = null;
 }
 
 export function progressTask(world: World, npc: Npc, simDtMs: number): void {
@@ -26,6 +108,26 @@ export function progressTask(world: World, npc: Npc, simDtMs: number): void {
   task.elapsedMs += simDtMs;
 
   if (task.phase === 'moving') {
+    const dest = def.destination(world, npc, task.action.params);
+    if (dest?.kind === 'npc') {
+      const t = world.npcs[dest.id];
+      if (!t?.alive) {
+        npc.task = null;
+        return;
+      }
+      task.target = { ...t.pos };
+      if (distance(npc.pos, task.target) <= INTERACT_DIST) {
+        task.phase = 'performing';
+        return;
+      }
+      if (task.elapsedMs > TARGET_TIMEOUT_MS) {
+        abandon(world, npc, `${def.descricao}: ${t.name} estava longe demais`);
+        return;
+      }
+    } else if (task.elapsedMs > TARGET_TIMEOUT_MS) {
+      abandon(world, npc, def.descricao);
+      return;
+    }
     const r = stepToward(npc.pos, task.target, simDtMs);
     npc.pos = r.pos;
     if (r.arrived) task.phase = 'performing';
@@ -40,7 +142,11 @@ export function progressTask(world: World, npc: Npc, simDtMs: number): void {
       return;
     }
     def.execute(world, npc, task.action.params);
-    npc.task = null;
+    // execute pode ter colocado a tarefa em espera (ex.: conversar_com)
+    if (npc.task === task && task.phase === 'performing') npc.task = null;
+    return;
   }
-}
 
+  // waiting: liberada pela conversa (Task 12) ou expira
+  if (task.elapsedMs > TARGET_TIMEOUT_MS) npc.task = null;
+}

@@ -1,6 +1,8 @@
 import { hourOfDay } from '../clock';
+import { emitEvent } from '../events';
+import { adjustRelation, getRelation } from '../relations';
 import { isNight } from '../routine';
-import type { Npc, NpcId, Vec2, World } from '../types';
+import type { Npc, NpcId, Vec2, Visibility, World } from '../types';
 
 export type ParamKind = 'npc' | 'location' | 'gold' | 'text';
 
@@ -19,6 +21,8 @@ export interface ActionDef {
   destination(world: World, actor: Npc, params: Record<string, string | number>): Destination;
   /** Aplica o efeito ao fim de `performing`. */
   execute(world: World, actor: Npc, params: Record<string, string | number>): void;
+  /** Checagem extra depois dos parâmetros; devolve a mensagem de erro ou null. */
+  validate?(world: World, actor: Npc, params: Record<string, string | number>): string | null;
   /** Se true ao fim da duração, repete mais um bloco de `durationMs`. */
   extendWhile?(world: World, actor: Npc): boolean;
 }
@@ -73,4 +77,107 @@ const routineDefs: ActionDef[] = [
   },
 ];
 
-export const ACTIONS: Record<string, ActionDef> = Object.fromEntries(routineDefs.map((d) => [d.tipo, d]));
+const ALVO: ParamSpec = { name: 'alvo', kind: 'npc', required: true, descricao: 'id da pessoa' };
+const toTarget = (_w: World, _a: Npc, p: Record<string, string | number>): Destination => ({ kind: 'npc', id: String(p.alvo) });
+
+function social(
+  tipo: string,
+  descricao: string,
+  verbo: string,
+  visibility: Visibility,
+  importance: number,
+  effect: (world: World, actor: Npc, target: Npc, params: Record<string, string | number>) => boolean | void,
+  extra: Partial<ActionDef> = {},
+): ActionDef {
+  return {
+    tipo,
+    descricao,
+    params: [ALVO],
+    durationMs: 3000,
+    routine: false,
+    destination: toTarget,
+    execute: (world, actor, params) => {
+      const target = world.npcs[String(params.alvo)];
+      if (!target?.alive) return;
+      if (effect(world, actor, target, params) === false) return;
+      emitEvent(world, {
+        kind: tipo,
+        actorId: actor.id,
+        targetId: target.id,
+        pos: { ...actor.pos },
+        visibility,
+        importance,
+        description: `${actor.name} ${verbo} ${target.name}`,
+      });
+    },
+    ...extra,
+  };
+}
+
+const socialDefs: ActionDef[] = [
+  social('elogiar', 'elogiar alguém', 'elogiou', 'publico', 2, (_w, a, t) => {
+    adjustRelation(t, a.id, { afinidade: t.traits.vaidade > 60 ? 8 : 5 });
+  }),
+  social('insultar', 'insultar alguém', 'insultou', 'publico', 5, (_w, a, t) => {
+    adjustRelation(t, a.id, { afinidade: -10, confianca: -5 });
+  }),
+  social(
+    'dar_presente',
+    'dar ouro de presente a alguém',
+    'deu um presente a',
+    'discreto',
+    4,
+    (_w, a, t, p) => {
+      const valor = Number(p.valor);
+      if (!(valor > 0) || a.purse < valor) return false;
+      a.purse -= valor;
+      t.purse += valor;
+      adjustRelation(t, a.id, { afinidade: Math.min(15, Math.ceil(valor / 2)) });
+    },
+    {
+      durationMs: 2000,
+      params: [ALVO, { name: 'valor', kind: 'gold', required: true, descricao: 'quanto ouro dar' }],
+      validate: (_w, a, p) => (a.purse >= Number(p.valor) ? null : `você só tem ${a.purse} de ouro`),
+    },
+  ),
+  social('cortejar', 'cortejar alguém (flertar, demonstrar interesse amoroso)', 'cortejou', 'discreto', 4, (_w, a, t) => {
+    if (getRelation(t, a.id).afinidade >= 40) adjustRelation(t, a.id, { romance: 10, afinidade: 5 });
+    else adjustRelation(t, a.id, { afinidade: -5 });
+  }),
+  social('fazer_as_pazes', 'tentar fazer as pazes com alguém', 'fez as pazes com', 'publico', 3, (_w, a, t) => {
+    adjustRelation(t, a.id, { afinidade: getRelation(t, a.id).confianca >= 20 ? 8 : 3 });
+  }),
+  {
+    tipo: 'conversar_com',
+    descricao: 'ir conversar com alguém com um objetivo (sondar, pedir, combinar, desabafar...)',
+    params: [ALVO, { name: 'objetivo', kind: 'text', required: true, descricao: 'o que você quer com a conversa' }],
+    durationMs: 0,
+    routine: false,
+    destination: toTarget,
+    execute: (world, actor, params) => {
+      const target = world.npcs[String(params.alvo)];
+      if (!target?.alive || !actor.task) return;
+      if (target.task?.phase === 'waiting') return; // já está em outra conversa
+      if (target.task?.fromPlan && target.mind) target.mind.plan.unshift(target.task.action);
+      world.pendingConversations.push({
+        id: `c${world.nextId++}`,
+        aId: actor.id,
+        bId: target.id,
+        objetivo: String(params.objetivo ?? ''),
+        startedAtSimMs: world.clock.simMs,
+      });
+      actor.task.phase = 'waiting';
+      actor.task.elapsedMs = 0;
+      target.task = {
+        action: { tipo: 'conversar_com', params: { alvo: actor.id, objetivo: '' } },
+        fromPlan: false,
+        phase: 'waiting',
+        target: { ...actor.pos },
+        remainingMs: 0,
+        elapsedMs: 0,
+      };
+    },
+  },
+];
+
+export const ACTIONS: Record<string, ActionDef> = Object.fromEntries([...routineDefs, ...socialDefs].map((d) => [d.tipo, d]));
