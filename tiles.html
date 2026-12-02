@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reino IA — folha de tiles</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { background: #000; color: #aaa; font: 12px monospace; margin: 20px; }
+      .grid { display: flex; flex-wrap: wrap; gap: 14px; }
+      figure { margin: 0; text-align: center; }
+      canvas { image-rendering: pixelated; border: 1px solid #222; display: block; }
+      h2 { color: #ddd; font-weight: normal; }
+    </style>
+  </head>
+  <body>
+    <h2>Tiles do jogo (8×8, escala 8×) — referência em docs/arte/village-de-rouge.jpg</h2>
+    <div class="grid" id="tiles"></div>
+    <h2>Amostras</h2>
+    <div class="grid" id="samples"></div>
+    <script type="module" src="/src/art/tiles-page.ts"></script>
+  </body>
+</html>
