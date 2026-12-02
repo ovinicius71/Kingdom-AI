@@ -8,7 +8,7 @@ import { emitEvent } from '../sim/events';
 import { createRng } from '../sim/rng';
 import type { Npc, World } from '../sim/types';
 import { createWorld, stepWorld } from '../sim/world';
-import { loadMultiplier, MindSystem } from './mind-system';
+import { loadMultiplier, MAX_ACTIVE_TURNS, MindSystem, TURN_MAX_MS } from './mind-system';
 
 const VALID = '{"pensamento":"quero passear","intencao":"ir à igreja","acoes":[{"tipo":"ir_a","local":"igreja"}],"fala":"Vou rezar."}';
 
@@ -19,6 +19,12 @@ let seen: ChatMessage[][];
 let gw: AiGateway;
 let ms: MindSystem;
 let npc: Npc;
+
+/** Simula o NPC terminando tudo o que planejou. */
+const finishTurn = (n: Npc) => {
+  n.mind!.plan = [];
+  n.task = null;
+};
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 1));
@@ -62,10 +68,13 @@ test('pensa quando chega a hora e aplica o plano', async () => {
   expect(seen[0][1].content).toContain('## Suas memórias');
 });
 
-test('próximo pensamento agendado entre 30 e 60 s', async () => {
+test('ao terminar a vez, a próxima vem entre 30 e 60 s depois', async () => {
   npc.mind!.nextThinkAtMs = 0;
   ms.update(16);
   await flush();
+  finishTurn(npc);
+  ms.update(16);
+  expect(ms.activeTurns()).not.toContain('aldric');
   const d = npc.mind!.nextThinkAtMs - ms.activeMs;
   expect(d).toBeGreaterThanOrEqual(30_000);
   expect(d).toBeLessThanOrEqual(60_000);
@@ -146,10 +155,12 @@ test('evento pouco importante não dispara; cooldown de 10 s', async () => {
 });
 
 test('intervalo usa multiplicador de carga', async () => {
-  vi.spyOn(gw, 'pendingCount').mockReturnValue(5);
   npc.mind!.nextThinkAtMs = 0;
   ms.update(16);
   await flush();
+  vi.spyOn(gw, 'pendingCount').mockReturnValue(5);
+  finishTurn(npc);
+  ms.update(16);
   expect(npc.mind!.nextThinkAtMs - ms.activeMs).toBeGreaterThanOrEqual(60_000);
 });
 
@@ -182,9 +193,54 @@ test('update também processa conversas pendentes', async () => {
 });
 
 test('intervalo considera a fila da nuvem (modo só nuvem)', async () => {
-  vi.spyOn(gw, 'pendingCount').mockImplementation((p) => (p === 'cloud' ? 5 : 0));
   npc.mind!.nextThinkAtMs = 0;
   ms.update(16);
   await flush();
+  vi.spyOn(gw, 'pendingCount').mockImplementation((p) => (p === 'cloud' ? 5 : 0));
+  finishTurn(npc);
+  ms.update(16);
   expect(npc.mind!.nextThinkAtMs - ms.activeMs).toBeGreaterThanOrEqual(60_000);
+});
+
+test('no máximo 3 NPCs com a vez ao mesmo tempo', () => {
+  for (const n of Object.values(w.npcs)) if (n.mind) n.mind.nextThinkAtMs = 0;
+  ms.update(16);
+  expect(ms.activeTurns()).toHaveLength(MAX_ACTIVE_TURNS);
+  expect(Object.values(w.npcs).filter((n) => n.mind?.thinking)).toHaveLength(3);
+});
+
+test('quando um termina, a vez passa para quem espera há mais tempo', async () => {
+  const ids = ['aldric', 'padeira', 'ferreiro', 'chanceler', 'campones'];
+  ids.forEach((id, i) => (w.npcs[id].mind!.nextThinkAtMs = i));
+  ms.update(16);
+  expect(ms.activeTurns().sort()).toEqual(['aldric', 'ferreiro', 'padeira']);
+  await flush();
+  finishTurn(w.npcs.padeira);
+  ms.update(16);
+  expect(ms.activeTurns().sort()).toEqual(['aldric', 'chanceler', 'ferreiro']);
+});
+
+test('quem segue o plano mantém a vez; vez longa expira em 90 s', async () => {
+  npc.mind!.nextThinkAtMs = 0;
+  ms.update(16);
+  await flush();
+  ms.update(16);
+  expect(ms.activeTurns()).toContain('aldric'); // ainda tem plano
+  ms.update(TURN_MAX_MS);
+  expect(ms.activeTurns()).not.toContain('aldric');
+});
+
+test('quem está esperando numa conversa não recebe a vez', () => {
+  npc.mind!.nextThinkAtMs = 0;
+  npc.task = { action: { tipo: 'conversar_com', params: { alvo: 'padeira', objetivo: '' } }, fromPlan: false, phase: 'waiting', target: npc.pos, remainingMs: 0, elapsedMs: 0 };
+  ms.update(16);
+  expect(ms.activeTurns()).toEqual([]);
+});
+
+test('reação a evento importante não ocupa vaga da vez', () => {
+  for (const n of Object.values(w.npcs)) if (n.mind) n.mind.nextThinkAtMs = 0;
+  emitEvent(w, { kind: 'agressao', actorId: 'padeira', targetId: 'aldric', pos: { ...npc.pos }, visibility: 'secreto', importance: 8, description: 'x' });
+  ms.update(16);
+  expect(npc.mind!.thinking).toBe(true);
+  expect(ms.activeTurns()).toHaveLength(MAX_ACTIVE_TURNS);
 });

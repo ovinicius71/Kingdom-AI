@@ -16,6 +16,10 @@ export const THINK_MAX_MS = 60_000;
 export const IMPORTANT_THRESHOLD = 7;
 export const IMPORTANT_COOLDOWN_MS = 10_000;
 export const BUBBLE_MS = 4000;
+/** Quantos NPCs têm "a vez" (pensam e agem) ao mesmo tempo. */
+export const MAX_ACTIVE_TURNS = 3;
+/** Uma vez dura no máximo isto (tempo real ativo); depois passa adiante. */
+export const TURN_MAX_MS = 90_000;
 
 /** Sob carga (fila do local ou, no modo só nuvem, da nuvem), os NPCs pensam com menos frequência (até 2x mais devagar). */
 export function loadMultiplier(pendingLocal: number): number {
@@ -28,6 +32,8 @@ export class MindSystem {
   activeMs = 0;
   private lastEventSeq = 0;
   private pendingImportant = new Set<NpcId>();
+  /** NPCs com a vez → quando a receberam (activeMs). */
+  private turns = new Map<NpcId, number>();
   private conversations: ConversationSystem;
   private summaries: SummarySystem;
 
@@ -46,19 +52,52 @@ export class MindSystem {
     if (this.world.clock.paused) return;
     this.activeMs += realDtMs;
     this.scanImportantEvents();
+    this.releaseFinishedTurns();
 
+    // reações a eventos importantes furam a fila e não ocupam vaga
     for (const npc of Object.values(this.world.npcs)) {
-      const mind = npc.mind;
-      if (!mind || !npc.alive || mind.thinking) continue;
-      if (this.pendingImportant.has(npc.id)) {
-        this.pendingImportant.delete(npc.id);
-        void this.think(npc, 'think_important', 2);
-      } else if (this.activeMs >= mind.nextThinkAtMs) {
-        void this.think(npc, 'think', 3);
-      }
+      if (!npc.mind || !npc.alive || npc.mind.thinking || !this.pendingImportant.has(npc.id)) continue;
+      this.pendingImportant.delete(npc.id);
+      void this.think(npc, 'think_important', 2);
     }
+    this.grantTurns();
     this.conversations.update();
     this.summaries.update();
+  }
+
+  /** Quem tem a vez agora (para o observador e testes). */
+  activeTurns(): NpcId[] {
+    return [...this.turns.keys()];
+  }
+
+  /** A vez acaba quando o NPC terminou o que planejou (ou depois de TURN_MAX_MS). */
+  private releaseFinishedTurns(): void {
+    for (const [id, grantedAt] of this.turns) {
+      const npc = this.world.npcs[id];
+      const mind = npc?.mind;
+      const t = npc?.task;
+      const busy = !!mind && (mind.thinking || mind.plan.length > 0 || (!!t && (t.fromPlan || t.phase === 'waiting')));
+      if (npc?.alive && busy && this.activeMs - grantedAt < TURN_MAX_MS) continue;
+      this.turns.delete(id);
+      if (mind) {
+        const load = loadMultiplier(Math.max(this.gateway.pendingCount('local'), this.gateway.pendingCount('cloud')));
+        mind.nextThinkAtMs = this.activeMs + this.rng.int(THINK_MIN_MS, THINK_MAX_MS) * load;
+      }
+    }
+  }
+
+  /** Dá a vez a quem espera há mais tempo, até preencher as vagas. */
+  private grantTurns(): void {
+    const free = MAX_ACTIVE_TURNS - this.turns.size;
+    if (free <= 0) return;
+    const candidates = Object.values(this.world.npcs)
+      .filter((n) => n.mind && n.alive && !n.mind.thinking && !this.turns.has(n.id) && this.activeMs >= n.mind.nextThinkAtMs && n.task?.phase !== 'waiting')
+      .sort((a, b) => a.mind!.nextThinkAtMs - b.mind!.nextThinkAtMs)
+      .slice(0, free);
+    for (const npc of candidates) {
+      this.turns.set(npc.id, this.activeMs);
+      void this.think(npc, 'think', 3);
+    }
   }
 
   private scanImportantEvents(): void {
@@ -106,7 +145,6 @@ export class MindSystem {
       }
     } finally {
       mind.thinking = false;
-      mind.nextThinkAtMs = this.activeMs + this.rng.int(THINK_MIN_MS, THINK_MAX_MS) * loadMultiplier(Math.max(this.gateway.pendingCount('local'), this.gateway.pendingCount('cloud')));
     }
   }
 
