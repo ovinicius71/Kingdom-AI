@@ -6,7 +6,10 @@ import { witnessesOf } from '../sim/events';
 import type { Rng } from '../sim/rng';
 import { isCriticalHunger } from '../sim/routine';
 import type { Npc, NpcId, World } from '../sim/types';
+import { applyOrderDecision, describeDecree, reassignOrphanOrders } from '../sim/economy/orders';
+import type { Order } from '../sim/economy/types';
 import { ConversationSystem } from './conversation';
+import { buildOrderMessages, parseOrderDecision, type ParsedOrderDecision } from './order-decision';
 import { parseDecision, type Decision } from './parse';
 import { buildThinkMessages } from './prompt';
 import { SummarySystem } from './summary';
@@ -34,6 +37,7 @@ export class MindSystem {
   private pendingImportant = new Set<NpcId>();
   /** NPCs com a vez → quando a receberam (activeMs). */
   private turns = new Map<NpcId, number>();
+  private ordersInFlight = new Set<string>();
   private conversations: ConversationSystem;
   private summaries: SummarySystem;
 
@@ -49,7 +53,7 @@ export class MindSystem {
 
   /** Chamado a cada quadro com o tempo real decorrido. */
   update(realDtMs: number): void {
-    if (this.world.clock.paused) return;
+    if (this.world.clock.paused || this.world.economy.gameOver) return;
     this.activeMs += realDtMs;
     this.scanImportantEvents();
     this.releaseFinishedTurns();
@@ -61,8 +65,64 @@ export class MindSystem {
       void this.think(npc, 'think_important', 2);
     }
     this.grantTurns();
+    this.processOrders();
     this.conversations.update();
     this.summaries.update();
+  }
+
+  /** Ordens do rei aguardando: o responsável decide como executar (fura a fila, não ocupa vaga). */
+  private processOrders(): void {
+    reassignOrphanOrders(this.world);
+    for (const order of this.world.economy.orders) {
+      if (order.status !== 'aguardando' || !order.responsibleId || this.ordersInFlight.has(order.id)) continue;
+      const npc = this.world.npcs[order.responsibleId];
+      if (!npc?.alive) continue;
+      this.ordersInFlight.add(order.id);
+      void this.decideOrder(order, npc);
+    }
+  }
+
+  private async decideOrder(order: Order, npc: Npc): Promise<void> {
+    const base = { kind: 'order', priority: 2, npcId: npc.id } as const;
+    const timeLabel = () => formatGameTime(this.world.clock);
+    let decision: ParsedOrderDecision | null = null;
+    let provider: Parameters<ObserverLog['addThought']>[0]['provider'] = 'fake';
+    let model = '';
+    try {
+      const messages = buildOrderMessages(this.world, order, npc);
+      let res = await this.gateway.request({ ...base, messages });
+      let parsed = parseOrderDecision(res.text);
+      if (!parsed.ok) {
+        res = await this.gateway.request({
+          ...base,
+          messages: [...messages, { role: 'assistant', content: res.text }, { role: 'user', content: `Sua resposta foi inválida: ${parsed.error}. Responda apenas com o JSON no formato pedido.` }],
+        });
+        parsed = parseOrderDecision(res.text);
+      }
+      provider = res.provider;
+      model = res.model;
+      if (parsed.ok) decision = parsed.decision;
+      else this.log.addError({ timeLabel: timeLabel(), npcId: npc.id, message: `Decisão de ordem inválida: ${parsed.error}` });
+    } catch (e) {
+      this.log.addError({ timeLabel: timeLabel(), npcId: npc.id, message: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
+    } finally {
+      this.ordersInFlight.delete(order.id);
+    }
+    // a ordem pode ter sido reatribuída enquanto a IA pensava
+    if (order.status !== 'aguardando' || order.responsibleId !== npc.id || !npc.alive) return;
+    const d = decision ?? { modo: 'bem' as const, percentual: 0, relato: 'Feito, majestade.', pensamento: '(sem decisão da IA)' };
+    applyOrderDecision(this.world, order, d);
+    this.log.addThought({
+      timeLabel: timeLabel(),
+      npcId: npc.id,
+      kind: 'ordem',
+      pensamento: d.pensamento,
+      intencao: `Ordem: ${describeDecree(order.decree)} → ${d.modo}${d.modo === 'desviar' ? ` (${d.percentual}%)` : ''}`,
+      acoes: [],
+      dropped: [],
+      provider,
+      model,
+    });
   }
 
   /** Quem tem a vez agora (para o observador e testes). */

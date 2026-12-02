@@ -18,6 +18,11 @@ export function defaultFakeResponder(messages: ChatMessage[]): string {
       resumo: '(falso) Uma conversa amigável.',
     });
   }
+  if (system.includes('MODO: ordem')) {
+    const r = Math.random();
+    const modo = r < 0.7 ? 'bem' : r < 0.9 ? 'desviar' : 'fingir';
+    return JSON.stringify({ pensamento: '(falso) Vou ver o que dá para fazer.', modo, percentual_desviado: modo === 'desviar' ? 30 : 0, relato_ao_rei: '(falso) Feito, majestade.' });
+  }
   if (system.includes('MODO: resumo')) return JSON.stringify({ resumo: '(falso) Dias comuns no reino.' });
 
   const user = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');

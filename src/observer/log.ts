@@ -12,6 +12,8 @@ export interface ThoughtLog {
   dropped: string[];
   provider: ProviderId;
   model: string;
+  /** 'ordem' quando é a decisão sobre uma ordem do rei. */
+  kind?: 'ordem';
 }
 
 export interface ConversationLog {

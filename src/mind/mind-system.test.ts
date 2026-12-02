@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AiGateway, DEFAULT_GATEWAY } from '../ai/gateway';
 import { FakeProvider } from '../ai/providers/fake';
 import type { ChatMessage, LlmRequest } from '../ai/types';
@@ -8,6 +8,7 @@ import { emitEvent } from '../sim/events';
 import { createRng } from '../sim/rng';
 import type { Npc, World } from '../sim/types';
 import { createWorld, stepWorld } from '../sim/world';
+import { issueDecree } from '../sim/economy/orders';
 import { loadMultiplier, MAX_ACTIVE_TURNS, MindSystem, TURN_MAX_MS } from './mind-system';
 
 const VALID = '{"pensamento":"quero passear","intencao":"ir à igreja","acoes":[{"tipo":"ir_a","local":"igreja"}],"fala":"Vou rezar."}';
@@ -29,6 +30,11 @@ const finishTurn = (n: Npc) => {
 const flush = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 1));
 };
+
+// chamadas pendentes de um teste não podem consumir as respostas do próximo
+afterEach(async () => {
+  await flush();
+});
 
 beforeEach(() => {
   w = createWorld(1);
@@ -244,4 +250,51 @@ test('reação a evento importante não ocupa vaga da vez', () => {
   ms.update(16);
   expect(npc.mind!.thinking).toBe(true);
   expect(ms.activeTurns()).toHaveLength(MAX_ACTIVE_TURNS);
+});
+
+const ORDER_OK = '{"pensamento":"vou obedecer","modo":"bem","percentual_desviado":0,"relato_ao_rei":"Feito, majestade."}';
+
+test('ordem aguardando vira request order (prioridade 2) e é executada', async () => {
+  const spy = vi.spyOn(gw, 'request');
+  const r = issueDecree(w, { kind: 'impostos', level: 'alto' });
+  if (!r.ok) throw new Error(r.error);
+  responses = [ORDER_OK];
+  ms.update(16);
+  expect(spy.mock.calls.map((c) => c[0] as LlmRequest).find((q) => q.kind === 'order')).toMatchObject({ priority: 2, npcId: 'aldric' });
+  ms.update(16); // não duplica enquanto decide
+  expect(spy.mock.calls.filter((c) => (c[0] as LlmRequest).kind === 'order')).toHaveLength(1);
+  await flush();
+  expect(r.order).toMatchObject({ status: 'executada', mode: 'bem', relato: 'Feito, majestade.' });
+  expect(w.economy.taxLevel).toBe('alto');
+  expect(log.errors).toEqual([]);
+  expect(log.thoughts.at(-1)).toMatchObject({ npcId: 'aldric', kind: 'ordem', pensamento: 'vou obedecer' });
+});
+
+test('duas respostas inválidas → ordem cumprida "bem" e erro no observador', async () => {
+  const r = issueDecree(w, { kind: 'impostos', level: 'baixo' });
+  if (!r.ok) throw new Error(r.error);
+  responses = ['lixo', 'lixo'];
+  ms.update(16);
+  await flush();
+  expect(r.order).toMatchObject({ status: 'executada', mode: 'bem' });
+  expect(log.errors.some((e) => e.npcId === 'aldric')).toBe(true);
+});
+
+test('responsável morre antes de decidir → reatribuída ao chanceler', () => {
+  const r = issueDecree(w, { kind: 'impostos', level: 'alto' });
+  if (!r.ok) throw new Error(r.error);
+  w.npcs.aldric.alive = false;
+  const spy = vi.spyOn(gw, 'request');
+  ms.update(16);
+  expect(r.order.responsibleId).toBe('chanceler');
+  expect(spy.mock.calls.map((c) => c[0] as LlmRequest).find((q) => q.kind === 'order')?.npcId).toBe('chanceler');
+});
+
+test('fim de jogo: nenhuma chamada de IA', () => {
+  const spy = vi.spyOn(gw, 'request');
+  npc.mind!.nextThinkAtMs = 0;
+  issueDecree(w, { kind: 'impostos', level: 'alto' });
+  w.economy.gameOver = { reason: 'x', timeMin: 0 };
+  ms.update(16);
+  expect(spy).not.toHaveBeenCalled();
 });
