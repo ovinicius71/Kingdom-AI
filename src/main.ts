@@ -11,8 +11,8 @@ import { ObserverLog } from './observer/log';
 import { WorldScene } from './render/world-scene';
 import { advanceClock, formatGameTime } from './sim/clock';
 import { createRng } from './sim/rng';
-import type { NpcId } from './sim/types';
 import { createWorld, stepWorld } from './sim/world';
+import { mountObserverPanel } from './ui/observer-panel';
 import { mountTopBar } from './ui/top-bar';
 
 const cfg = readAiConfig();
@@ -31,10 +31,9 @@ gateway.onCall = (c) => log.addCall(c);
 const mind = new MindSystem(world, gateway, log, createRng(seed + 1));
 
 const app = document.getElementById('app')!;
-app.innerHTML = '<header id="top-bar"></header><main id="game"></main>';
+app.innerHTML = '<header id="top-bar"></header><main id="game"><aside id="observer"></aside></main>';
 
-/** Painel do observador: ligado na Task 14. */
-const observer = { toggle(): void {}, selectNpc(_id: NpcId): void {} };
+const observer = mountObserverPanel(document.getElementById('observer')!, world, log);
 
 const togglePause = () => (world.clock.paused = !world.clock.paused);
 const setSpeed = (s: 1 | 2 | 3) => (world.clock.speed = s);

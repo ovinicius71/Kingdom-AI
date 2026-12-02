@@ -1,0 +1,248 @@
+import { describeAction } from '../mind/prompt';
+import type { ConversationLog, ObserverLog, ThoughtLog } from '../observer/log';
+import { formatGameMinutes } from '../sim/clock';
+import { describeRelation, getRelation } from '../sim/relations';
+import type { NpcId, World } from '../sim/types';
+
+export interface NpcView {
+  header: string;
+  pensamento: string;
+  intencao: string;
+  plano: string[];
+  tarefa: string;
+  memorias: string[];
+  relacoes: { nome: string; texto: string }[];
+  ultimasConversas: ConversationLog[];
+}
+
+const MEMORIES_SHOWN = 15;
+const CONVERSATIONS_SHOWN = 5;
+
+export function npcView(world: World, log: ObserverLog, id: NpcId): NpcView {
+  const n = world.npcs[id];
+  const mind = n.mind;
+  const intensity = (other: NpcId) => {
+    const r = getRelation(n, other);
+    return Math.abs(r.afinidade) + r.romance + r.medo;
+  };
+  const relacoes = Object.keys(n.relations)
+    .sort((a, b) => intensity(b) - intensity(a))
+    .map((other) => ({ nome: other === 'rei' ? 'o Rei' : (world.npcs[other]?.name ?? other), texto: describeRelation(getRelation(n, other)) }));
+  if (!relacoes.some((r) => r.nome === 'o Rei')) relacoes.push({ nome: 'o Rei', texto: describeRelation(getRelation(n, 'rei')) });
+
+  return {
+    header: `${n.name}, ${n.role}, ${n.age} anos, ${n.purse} de ouro${n.alive ? '' : ' (morto)'}`,
+    pensamento: mind?.currentThought || 'Ainda não pensou.',
+    intencao: mind?.intention || '—',
+    plano: mind?.plan.map((a) => describeAction(world, a)) ?? [],
+    tarefa: n.task ? `${describeAction(world, n.task.action)}, ${n.task.phase === 'moving' ? 'a caminho' : n.task.phase === 'waiting' ? 'esperando' : 'fazendo'}` : 'nada',
+    memorias: [...n.memories]
+      .sort((a, b) => b.timeMin - a.timeMin)
+      .slice(0, MEMORIES_SHOWN)
+      .map((m) => `[${formatGameMinutes(m.timeMin)}] (${m.source}) ${m.text}`),
+    relacoes,
+    ultimasConversas: log.conversations.filter((c) => c.aId === id || c.bId === id).slice(-CONVERSATIONS_SHOWN).reverse(),
+  };
+}
+
+export function relationMatrix(world: World): { ids: NpcId[]; nomes: string[]; afinidade: number[][] } {
+  const minds = Object.values(world.npcs).filter((n) => n.mind);
+  return {
+    ids: minds.map((n) => n.id),
+    nomes: minds.map((n) => n.name),
+    afinidade: minds.map((a) => minds.map((b) => (a === b ? 0 : getRelation(a, b.id).afinidade))),
+  };
+}
+
+export type TimelineEntry = ({ type: 'thought' } & ThoughtLog) | ({ type: 'conversation' } & ConversationLog);
+
+/** Pensamentos e conversas intercalados, mais recentes primeiro; filtrável por NPC. */
+export function timeline(log: ObserverLog, npcId?: NpcId): TimelineEntry[] {
+  const items: TimelineEntry[] = [
+    ...log.thoughts.map((t) => ({ type: 'thought' as const, ...t })),
+    ...log.conversations.map((c) => ({ type: 'conversation' as const, ...c })),
+  ];
+  return items
+    .filter((e) => !npcId || (e.type === 'thought' ? e.npcId === npcId : e.aId === npcId || e.bId === npcId))
+    .sort((a, b) => b.id - a.id);
+}
+
+// ---------- DOM ----------
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** Afinidade -100..100 → vermelho..verde. */
+const affinityColor = (v: number) => `hsl(${Math.round(((v + 100) / 200) * 120)}, 45%, ${30 + Math.abs(v) / 10}%)`;
+
+type Tab = 'npc' | 'timeline' | 'relations' | 'calls';
+const TABS: [Tab, string][] = [
+  ['npc', 'Pessoa'],
+  ['timeline', 'Linha do tempo'],
+  ['relations', 'Relações'],
+  ['calls', 'Chamadas'],
+];
+
+export interface ObserverPanel { show(): void; hide(): void; toggle(): void; selectNpc(id: NpcId): void; readonly visible: boolean }
+
+export function mountObserverPanel(el: HTMLElement, world: World, log: ObserverLog): ObserverPanel {
+  let tab: Tab = 'npc';
+  let selected: NpcId = Object.values(world.npcs).find((n) => n.mind)?.id ?? '';
+  let filter: NpcId | '' = '';
+  let visible = false;
+  const openCalls = new Set<number>();
+  let pending = false;
+  let lastRender = 0;
+
+  el.classList.add('observer');
+  el.hidden = true;
+  el.setAttribute('aria-label', 'Observador');
+  el.innerHTML = `
+    <nav class="ob-tabs" role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}">${label}</button>`).join('')}</nav>
+    <div class="ob-body"></div>`;
+  const body = el.querySelector('.ob-body') as HTMLElement;
+
+  const mindOptions = (current: string, withAll: boolean) =>
+    (withAll ? `<option value="">Todos</option>` : '') +
+    Object.values(world.npcs)
+      .filter((n) => n.mind)
+      .map((n) => `<option value="${n.id}"${n.id === current ? ' selected' : ''}>${esc(n.name)}</option>`)
+      .join('');
+
+  function renderNpc(): string {
+    if (!world.npcs[selected]) return '<p>Clique em alguém no mapa.</p>';
+    const v = npcView(world, log, selected);
+    const list = (xs: string[], empty: string) => (xs.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p class="ob-muted">${empty}</p>`);
+    return `
+      <label class="ob-pick">Pessoa <select data-role="pick">${mindOptions(selected, false)}</select></label>
+      <h2>${esc(v.header)}</h2>
+      <section><h3>Pensamento</h3><blockquote>${esc(v.pensamento)}</blockquote></section>
+      <section><h3>Intenção</h3><p>${esc(v.intencao)}</p></section>
+      <section><h3>Fazendo agora</h3><p>${esc(v.tarefa)}</p></section>
+      <section><h3>Plano</h3>${list(v.plano, 'Nenhum plano.')}</section>
+      <section><h3>Relações</h3><ul>${v.relacoes.map((r) => `<li><strong>${esc(r.nome)}</strong>: ${esc(r.texto)}</li>`).join('')}</ul></section>
+      <section><h3>Memórias recentes</h3>${list(v.memorias, 'Nada marcante ainda.')}</section>
+      <section><h3>Conversas</h3>${
+        v.ultimasConversas.length
+          ? v.ultimasConversas.map((c) => `<div class="ob-conv"><div class="ob-muted">${esc(c.timeLabel)}, objetivo: ${esc(c.objetivo || '—')}</div>${c.falas.map((f) => `<p><strong>${esc(world.npcs[f.npcId]?.name ?? f.npcId)}:</strong> ${esc(f.texto)}</p>`).join('')}</div>`).join('')
+          : '<p class="ob-muted">Nenhuma conversa ainda.</p>'
+      }</section>`;
+  }
+
+  function renderTimeline(): string {
+    const items = timeline(log, filter || undefined).slice(0, 150);
+    const name = (id: NpcId) => esc(world.npcs[id]?.name ?? id);
+    return `
+      <label class="ob-pick">Filtrar <select data-role="filter">${mindOptions(filter, true)}</select></label>
+      ${items.length ? '' : '<p class="ob-muted">Nada aconteceu ainda. Os primeiros pensamentos chegam em até 30 s.</p>'}
+      <ol class="ob-timeline">${items
+        .map((e) =>
+          e.type === 'thought'
+            ? `<li><div class="ob-muted">${esc(e.timeLabel)}</div><strong>${name(e.npcId)}</strong> pensou: <em>${esc(e.pensamento)}</em><div>Vai: ${esc(e.intencao)}</div></li>`
+            : `<li class="ob-tl-conv"><div class="ob-muted">${esc(e.timeLabel)}</div><strong>${name(e.aId)}</strong> conversou com <strong>${name(e.bId)}</strong>: ${esc(e.resumo || e.objetivo)}</li>`,
+        )
+        .join('')}</ol>`;
+  }
+
+  function renderRelations(): string {
+    const m = relationMatrix(world);
+    const short = (s: string) => esc(s.split(' ').slice(-1)[0]);
+    return `
+      <p class="ob-muted">Quanto cada linha gosta de cada coluna (−100 a 100).</p>
+      <div class="ob-matrix-wrap"><table class="ob-matrix">
+        <thead><tr><th></th>${m.nomes.map((n) => `<th scope="col">${short(n)}</th>`).join('')}</tr></thead>
+        <tbody>${m.ids
+          .map(
+            (_id, i) =>
+              `<tr><th scope="row">${short(m.nomes[i])}</th>${m.afinidade[i]
+                .map((v, j) => (i === j ? '<td class="ob-self"></td>' : `<td style="background:${affinityColor(v)}" title="${esc(m.nomes[i])} → ${esc(m.nomes[j])}: ${Math.round(v)}">${Math.round(v)}</td>`))
+                .join('')}</tr>`,
+          )
+          .join('')}</tbody>
+      </table></div>`;
+  }
+
+  function renderCalls(): string {
+    const calls = [...log.calls].reverse().slice(0, 100);
+    if (!calls.length) return '<p class="ob-muted">Nenhuma chamada à IA ainda.</p>';
+    return calls
+      .map(
+        (c) => `<details class="ob-call${c.error ? ' ob-err' : ''}" data-call="${c.id}"${openCalls.has(c.id) ? ' open' : ''}>
+          <summary><span>${esc(c.kind)}</span> <span>${esc(world.npcs[c.npcId ?? '']?.name ?? c.npcId ?? '')}</span>
+            <span class="ob-muted">${esc(c.provider ?? 'nenhum')} / ${esc(c.model)}, ${(c.latencyMs / 1000).toFixed(1)} s, ${c.tokensIn}+${c.tokensOut} tokens, US$${c.costUsd.toFixed(4)}</span>
+            ${c.error ? `<div class="ob-errmsg">${esc(c.error)}</div>` : ''}</summary>
+          ${c.messages.map((m) => `<h4>${m.role}</h4><pre>${esc(m.content)}</pre>`).join('')}
+          ${c.response !== undefined ? `<h4>resposta</h4><pre>${esc(c.response)}</pre>` : ''}
+        </details>`,
+      )
+      .join('');
+  }
+
+  function render(): void {
+    pending = false;
+    lastRender = performance.now();
+    if (!visible) return;
+    const scroll = body.scrollTop;
+    el.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    body.innerHTML = tab === 'npc' ? renderNpc() : tab === 'timeline' ? renderTimeline() : tab === 'relations' ? renderRelations() : renderCalls();
+    body.scrollTop = scroll;
+  }
+
+  /** No máximo 2 renderizações por segundo. */
+  function schedule(): void {
+    if (pending || !visible) return;
+    pending = true;
+    setTimeout(render, Math.max(0, 500 - (performance.now() - lastRender)));
+  }
+
+  el.addEventListener('click', (ev) => {
+    const b = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-tab]');
+    if (!b) return;
+    tab = b.dataset.tab as Tab;
+    body.scrollTop = 0;
+    render();
+  });
+  el.addEventListener('change', (ev) => {
+    const s = ev.target as HTMLSelectElement;
+    if (s.dataset.role === 'pick') selected = s.value;
+    if (s.dataset.role === 'filter') filter = s.value;
+    render();
+  });
+  el.addEventListener(
+    'toggle',
+    (ev) => {
+      const d = ev.target as HTMLDetailsElement;
+      const id = Number(d.dataset.call);
+      if (!id) return;
+      if (d.open) openCalls.add(id);
+      else openCalls.delete(id);
+    },
+    true,
+  );
+  log.subscribe(schedule);
+  setInterval(() => tab === 'npc' && schedule(), 1000);
+
+  return {
+    show() {
+      visible = true;
+      el.hidden = false;
+      render();
+    },
+    hide() {
+      visible = false;
+      el.hidden = true;
+    },
+    toggle() {
+      if (visible) this.hide();
+      else this.show();
+    },
+    selectNpc(id: NpcId) {
+      if (!world.npcs[id]) return;
+      selected = id;
+      tab = 'npc';
+      render();
+    },
+    get visible() {
+      return visible;
+    },
+  };
+}
