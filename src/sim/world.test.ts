@@ -97,3 +97,13 @@ test('NPCs se movem com o tempo', () => {
   for (let i = 0; i < 50; i++) stepWorld(w, 100);
   expect(JSON.stringify(Object.values(w.npcs).map((n) => n.pos))).not.toBe(before);
 });
+
+test('despertar escalonado: cada um começa descansando por um tempo diferente', () => {
+  const w = createWorld(1);
+  const rest = Object.values(w.npcs).map((n) => n.task);
+  expect(rest.every((t) => t?.action.tipo === 'descansar' && t.phase === 'performing')).toBe(true);
+  const ms = rest.map((t) => t!.remainingMs);
+  expect(Math.min(...ms)).toBeGreaterThanOrEqual(2000);
+  expect(Math.max(...ms)).toBeLessThanOrEqual(40_000);
+  expect(new Set(ms).size).toBeGreaterThan(10);
+});

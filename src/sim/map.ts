@@ -14,7 +14,8 @@ export interface GameMap { width: number; height: number; locations: Record<Loca
 
 export const MAP_W = 64;
 export const MAP_H = 48;
-export const NPC_SPEED_TILES_PER_S = 4;
+/** Passo calmo: 1,5 tile por segundo de simulação (em 1x). */
+export const NPC_SPEED_TILES_PER_S = 1.5;
 export const VISION_RADIUS = 6;
 export const DISCREET_RADIUS = 3;
 export const INTERACT_DIST = 1.5;

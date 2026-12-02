@@ -29,6 +29,7 @@ test('prompt inclui as próprias memórias, persona e bio', () => {
 });
 
 test('prompt lista o rei, as pessoas, as ações e as seções na ordem', () => {
+  w.npcs.aldric.relations.padeira.afinidade = 90; // relações iniciais são sorteadas: garante a Mirela entre as conhecidas
   const u = buildThinkMessages(w, w.npcs.aldric)[1].content;
   expect(u).toContain('- rei: o Rei');
   expect(u).toMatch(/^- padeira: Mirela/m);

@@ -31,7 +31,8 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
     alive: true,
     memories: [],
     relations: {},
-    task: null,
+    // despertar escalonado: cada um começa descansando por um tempo diferente
+    task: { action: { tipo: 'descansar', params: {} }, fromPlan: false, phase: 'performing', target: { ...map.locations[home].entry }, remainingMs: rng.int(2000, 40_000), elapsedMs: 0 },
     satisfacao: 60,
     status: 'livre',
     lealdadeRei: c.role === 'soldado' || c.id === 'capitao_guarda' ? 60 : undefined,

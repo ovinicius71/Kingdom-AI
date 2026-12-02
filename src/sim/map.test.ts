@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createDefaultMap, findLocation, locationAt, stepToward, MAP_W, MAP_H, type Location } from './map';
+import { createDefaultMap, findLocation, locationAt, stepToward, MAP_W, MAP_H, NPC_SPEED_TILES_PER_S, type Location } from './map';
 
 const map = createDefaultMap(20);
 const overlaps = (a: Location['rect'], b: Location['rect']) =>
@@ -25,11 +25,12 @@ test('entry está dentro do próprio local', () => {
   for (const l of Object.values(map.locations)) expect(locationAt(map, l.entry)?.id).toBe(l.id);
 });
 
-test('stepToward anda 4 tiles/s e chega', () => {
+test('stepToward anda 1,5 tile/s e chega', () => {
+  expect(NPC_SPEED_TILES_PER_S).toBe(1.5);
   const r = stepToward({ x: 0, y: 0 }, { x: 10, y: 0 }, 1000);
-  expect(r.pos.x).toBeCloseTo(4);
+  expect(r.pos.x).toBeCloseTo(1.5);
   expect(r.arrived).toBe(false);
-  const r2 = stepToward({ x: 9, y: 0 }, { x: 10, y: 0 }, 1000);
+  const r2 = stepToward({ x: 9.5, y: 0 }, { x: 10, y: 0 }, 1000);
   expect(r2.pos).toEqual({ x: 10, y: 0 });
   expect(r2.arrived).toBe(true);
 });

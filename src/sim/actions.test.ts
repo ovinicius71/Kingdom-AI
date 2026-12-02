@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
 import { CONVERSATION_COOLDOWN_MS } from './actions/catalog';
-import { progressTask, resolveNpc, startTask, validateAction } from './actions/execute';
+import { LOCATION_TIMEOUT_MS, progressTask, resolveNpc, startTask, TARGET_TIMEOUT_MS, validateAction } from './actions/execute';
 import { getRelation } from './relations';
 import { mkNpc, mkWorld } from './test-helpers';
 import type { Npc, World } from './types';
@@ -116,11 +116,12 @@ test('fazer_as_pazes depende da confiança', () => {
   expect(getRelation(b, a.id).afinidade).toBe(11);
 });
 
-test('alvo inalcançável em 30s abandona com memória', () => {
+test('alvo inalcançável no prazo abandona com memória', () => {
   a.pos = { x: 0, y: 0 };
   b.pos = { x: 10, y: 0 };
   startTask(w, a, { tipo: 'elogiar', params: { alvo: 'padeira' } }, true);
-  for (let i = 0; i < 301; i++) {
+  expect(TARGET_TIMEOUT_MS).toBe(60_000);
+  for (let i = 0; i <= TARGET_TIMEOUT_MS / 100; i++) {
     progressTask(w, a, 100);
     b.pos = { x: a.pos.x + 10, y: a.pos.y }; // o alvo sempre foge
   }
@@ -155,10 +156,10 @@ test('conversar_com devolve a ação do plano do alvo ao plano', () => {
   expect(b.mind.plan[0]).toEqual({ tipo: 'ir_a', params: { local: 'igreja' } });
 });
 
-test('espera da conversa expira em 30s', () => {
+test('espera da conversa expira no prazo', () => {
   startTask(w, a, { tipo: 'conversar_com', params: { alvo: 'padeira', objetivo: 'sondar' } }, true);
   run(a, 50);
-  run(a, 301);
+  run(a, TARGET_TIMEOUT_MS / 100 + 1);
   expect(a.task).toBeNull();
 });
 
@@ -187,4 +188,22 @@ test('depois de conversar, os dois ficam um tempo sem puxar outra conversa', () 
   expect(validateAction(w, b, { tipo: 'conversar_com', alvo: 'chanceler', objetivo: 'oi' }).ok).toBe(false);
   w.clock.simMs += CONVERSATION_COOLDOWN_MS + 1;
   expect(validateAction(w, a, { tipo: 'conversar_com', alvo: 'chanceler', objetivo: 'oi' }).ok).toBe(true);
+});
+
+test('ir_a: ao chegar fica 20 s no lugar antes de terminar', () => {
+  a.pos = { ...w.map.locations.praca.entry };
+  startTask(w, a, { tipo: 'ir_a', params: { local: 'praca' } }, false);
+  run(a, 60); // chega (no máximo ~6 tiles dentro da praça) e começa a ficar
+  expect(a.task).not.toBeNull();
+  run(a, 200);
+  expect(a.task).toBeNull();
+});
+
+test('ida a um local distante com passo lento não desiste no meio', () => {
+  expect(LOCATION_TIMEOUT_MS).toBe(90_000);
+  a.pos = { x: 62, y: 1 };
+  startTask(w, a, { tipo: 'ir_a', params: { local: 'fazendas' } }, false);
+  for (let i = 0; i < 700 && a.task?.phase === 'moving'; i++) progressTask(w, a, 100);
+  expect(a.task?.phase).toBe('performing');
+  expect(a.memories.some((m) => m.text.startsWith('Não consegui'))).toBe(false);
 });

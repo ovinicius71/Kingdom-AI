@@ -4,7 +4,10 @@ import { distance, findLocation, INTERACT_DIST, normalizeKey, stepToward } from 
 import type { Npc, NpcId, PlannedAction, World } from '../types';
 import { ACTIONS } from './catalog';
 
-export const TARGET_TIMEOUT_MS = 30_000;
+/** Prazo para alcançar uma pessoa (e para esperar uma conversa). */
+export const TARGET_TIMEOUT_MS = 60_000;
+/** Prazo para chegar a um local (o mapa todo cabe nisso no passo de 1,5 tile/s). */
+export const LOCATION_TIMEOUT_MS = 90_000;
 /** O que um preso ainda pode decidir fazer. */
 export const PRISONER_ACTIONS: readonly string[] = ['descansar', 'pedir_audiencia'];
 
@@ -128,7 +131,7 @@ export function progressTask(world: World, npc: Npc, simDtMs: number): void {
         abandon(world, npc, `${def.descricao}: ${t.name} estava longe demais`);
         return;
       }
-    } else if (task.elapsedMs > TARGET_TIMEOUT_MS) {
+    } else if (task.elapsedMs > LOCATION_TIMEOUT_MS) {
       abandon(world, npc, def.descricao);
       return;
     }

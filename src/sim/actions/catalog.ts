@@ -47,9 +47,9 @@ const toLocation = (world: World, params: Record<string, string | number>): Dest
 const routineDefs: ActionDef[] = [
   {
     tipo: 'ir_a',
-    descricao: 'ir até um local',
+    descricao: 'ir até um local (e ficar um tempo por lá)',
     params: [LOCAL],
-    durationMs: 0,
+    durationMs: 20_000, // ~1 hora de jogo no lugar antes de decidir de novo
     routine: true,
     destination: (w, _a, p) => toLocation(w, p),
     execute: () => {},
