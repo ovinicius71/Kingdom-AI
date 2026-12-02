@@ -89,6 +89,7 @@ export interface EconomyState {
   orders: Order[];
   alerts: Alert[];
   scheduled: ScheduledEvent[];
+  lastComplaintMin?: number;
   lastHourTick: number;
   gameOver: { reason: string; timeMin: number } | null;
 }
