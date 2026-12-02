@@ -1,3 +1,4 @@
+import { hourOfDay } from '../clock';
 import type { World } from '../types';
 import { addAlert, addAlertOnce } from './alerts';
 import { buildingEffect } from './buildings';
@@ -42,7 +43,10 @@ export function hourlyFarm(world: World, farmers = workingAt(world, 'camponês',
       return;
     case 'crescendo': {
       if (season === 'inverno' && farm.crop !== 'nabo') return;
-      const factor = 0.5 + 0.5 * Math.min(1, farmers / FARMERS_FULL);
+      // fora do horário de trabalho a lavoura cresce sozinha; no horário, falta de camponeses atrasa
+      const h = hourOfDay(world.clock);
+      const workHours = h >= 8 && h < 17;
+      const factor = workHours ? 0.5 + 0.5 * Math.min(1, farmers / FARMERS_FULL) : 1;
       farm.growth += (100 / (CROPS[farm.crop].dias * 24)) * factor;
       if (farm.growth >= 100) Object.assign(farm, { growth: 100, state: 'pronta' });
       return;

@@ -24,7 +24,8 @@ test('sem camponeses não planta', () => {
   expect(w.economy.farm.state).toBe('vazia');
 });
 
-test('trigo cresce 100/(6×24) por hora com trabalho cheio e metade sem ninguém', () => {
+test('trigo cresce 100/(6×24) por hora com trabalho cheio e metade sem ninguém no horário de trabalho', () => {
+  w.clock.simMs = 4 * GAME_MS_PER_HOUR; // 10h
   Object.assign(w.economy.farm, { state: 'crescendo', crop: 'trigo', growth: 0 });
   hourlyFarm(w, 6);
   expect(w.economy.farm.growth).toBeCloseTo(100 / 144);
@@ -96,4 +97,11 @@ test('tabela de culturas da spec', () => {
   expect(CROPS.nabo).toMatchObject({ rendimento: 200, dias: 4, seca: 0.8, praga: 0.8, geada: 0.2 });
   expect(CROPS.nabo.estacoes).toContain('inverno');
   expect(CROPS.trigo.estacoes).toEqual(['primavera', 'verao']);
+});
+
+test('fora do horário de trabalho a lavoura cresce sozinha no ritmo normal', () => {
+  w.clock.simMs = 16 * GAME_MS_PER_HOUR; // 22h
+  Object.assign(w.economy.farm, { state: 'crescendo', crop: 'trigo', growth: 0 });
+  hourlyFarm(w, 0);
+  expect(w.economy.farm.growth).toBeCloseTo(100 / 144);
 });

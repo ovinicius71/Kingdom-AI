@@ -12,7 +12,7 @@ import type { EconomyState } from './types';
 
 export function createEconomy(): EconomyState {
   return {
-    food: 120,
+    food: 360,
     wood: 80,
     treasuryReal: 300,
     treasuryDeclared: 300,

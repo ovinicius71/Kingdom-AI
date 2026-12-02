@@ -38,7 +38,7 @@ test('ticks horários: cada hora uma vez, mesmo com saltos', () => {
 
 test('economia inicial e satisfação 60', () => {
   const w = createWorld(1);
-  expect(w.economy).toMatchObject({ food: 120, wood: 80, treasuryReal: 300, treasuryDeclared: 300, taxLevel: 'medio', taxLevelDeclared: 'medio', stage: 'calmo', gameOver: null });
+  expect(w.economy).toMatchObject({ food: 360, wood: 80, treasuryReal: 300, treasuryDeclared: 300, taxLevel: 'medio', taxLevelDeclared: 'medio', stage: 'calmo', gameOver: null });
   expect(w.economy.farm).toMatchObject({ state: 'vazia', nextCrop: 'trigo', health: 100 });
   expect(Object.values(w.npcs).every((n) => n.satisfacao === 60)).toBe(true);
   expect(w.npcs.capitao_guarda.lealdadeRei).toBe(60);
