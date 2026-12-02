@@ -1,6 +1,7 @@
 import { gameMinutes } from '../clock';
 import { emitEvent } from '../events';
 import type { World } from '../types';
+import { hourlyAudiences } from '../audiences';
 import { hourlyBuildings } from './buildings';
 import { dailyCrisisRoll, hourlyCrises, rollHarshWinter } from './crises';
 import { dailyFarm, hourlyFarm } from './farm';
@@ -72,6 +73,7 @@ function runHour(world: World, hour: number): void {
   hourlyCrises(world);
   hourlyDeliveries(world);
   hourlyScheduled(world);
+  hourlyAudiences(world);
   for (const n of Object.values(world.npcs)) checkStarvation(world, n);
   hourlySatisfaction(world);
   if (h === 6) {

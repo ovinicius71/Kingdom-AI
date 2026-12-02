@@ -97,6 +97,8 @@ export interface Npc {
   lastNoFoodMemoryMin?: number;
   /** Última tentativa de comer que falhou (celeiro vazio). */
   lastFailedMealMin?: number;
+  /** Última vez que pediu audiência (min de jogo). */
+  lastAudienceMin?: number;
 }
 
 export type Visibility = 'publico' | 'discreto' | 'secreto';
@@ -120,6 +122,10 @@ export interface PendingConversation { id: string; aId: NpcId; bId: NpcId; objet
 /** Balão de fala; aparece de `fromSimMs` (padrão: já) até `untilSimMs`. */
 export interface SpeechBubble { npcId: NpcId; text: string; untilSimMs: number; fromSimMs?: number }
 
+export interface Audience { id: string; npcId: NpcId; motivo: string; atMin: number; status: 'pendente' | 'recebida' | 'dispensada' | 'ignorada' }
+
+export interface ChatLine { from: 'rei' | 'npc'; text: string; timeMin: number }
+
 export interface ClockState { simMs: number; speed: 1 | 2 | 3; paused: boolean }
 
 export interface World {
@@ -132,4 +138,7 @@ export interface World {
   rngState: number;
   nextId: number;
   economy: EconomyState;
+  audiences: Audience[];
+  /** Conversas do rei com cada súdito. */
+  kingChats: Record<NpcId, ChatLine[]>;
 }

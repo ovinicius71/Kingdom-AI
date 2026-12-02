@@ -1,4 +1,5 @@
 import { gameMinutes, hourOfDay } from '../clock';
+import { canRequestAudience, requestAudience } from '../audiences';
 import { eatFromGranary } from '../economy/stock';
 import { payWage } from '../economy/treasury';
 import { emitEvent } from '../events';
@@ -223,4 +224,15 @@ const assassinar: ActionDef = {
   },
 };
 
-export const ACTIONS: Record<string, ActionDef> = Object.fromEntries([...routineDefs, ...socialDefs, assassinar].map((d) => [d.tipo, d]));
+const pedirAudiencia: ActionDef = {
+  tipo: 'pedir_audiencia',
+  descricao: 'pedir uma audiência ao rei (para pedir, reclamar, avisar, delatar ou pedir clemência)',
+  params: [{ name: 'motivo', kind: 'text', required: true, descricao: 'o que você quer falar com o rei' }],
+  durationMs: 1000,
+  routine: false,
+  destination: () => null,
+  available: (w, a) => canRequestAudience(w, a),
+  execute: (w, a, p) => requestAudience(w, a, String(p.motivo ?? '')),
+};
+
+export const ACTIONS: Record<string, ActionDef> = Object.fromEntries([...routineDefs, ...socialDefs, assassinar, pedirAudiencia].map((d) => [d.tipo, d]));
