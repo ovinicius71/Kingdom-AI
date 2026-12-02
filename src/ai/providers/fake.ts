@@ -1,0 +1,68 @@
+import type { ChatMessage, LlmProvider, ProviderResult } from '../types';
+
+const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
+
+/** Respostas plausíveis sem LLM, para desenvolver e testar. */
+export function defaultFakeResponder(messages: ChatMessage[]): string {
+  const system = [...messages].reverse().find((m) => m.role === 'system')?.content ?? '';
+  if (system.includes('MODO: conversa')) {
+    return JSON.stringify({
+      falas: [
+        { quem: 'a', texto: '(falso) Bom dia! Tem um minuto?' },
+        { quem: 'b', texto: '(falso) Para você, sempre.' },
+      ],
+      resultado: {
+        a: { afinidade: 2, confianca: 1, memoria: '(falso) Conversamos um pouco.', compartilhou: [] },
+        b: { afinidade: 2, confianca: 1, memoria: '(falso) Conversamos um pouco.', compartilhou: [] },
+      },
+      resumo: '(falso) Uma conversa amigável.',
+    });
+  }
+  if (system.includes('MODO: resumo')) return JSON.stringify({ resumo: '(falso) Dias comuns no reino.' });
+
+  const user = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
+  const ids = [...user.matchAll(/^- ([a-z_0-9]+): /gm)].map((m) => m[1]).filter((id) => id !== 'rei');
+  const options: Record<string, unknown>[] = [
+    { tipo: 'ir_a', local: pick(['praca', 'taverna', 'mercado']) },
+    { tipo: 'descansar' },
+  ];
+  if (ids.length) {
+    options.push({ tipo: 'elogiar', alvo: pick(ids) });
+    options.push({ tipo: 'conversar_com', alvo: pick(ids), objetivo: 'saber as novidades' });
+  }
+  return JSON.stringify({
+    pensamento: '(falso) Vou seguir meu dia e ver no que dá.',
+    intencao: '(falso) passar o tempo',
+    acoes: [pick(options)],
+  });
+}
+
+export class FakeProvider implements LlmProvider {
+  readonly id = 'fake' as const;
+  readonly defaultModel = 'fake';
+
+  constructor(
+    private responder: (messages: ChatMessage[]) => string = defaultFakeResponder,
+    private latencyMs = 50,
+  ) {}
+
+  complete(messages: ChatMessage[], model: string, signal: AbortSignal): Promise<ProviderResult> {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        try {
+          resolve({ text: this.responder(messages), model, tokensIn: 0, tokensOut: 0, costUsd: 0 });
+        } catch (e) {
+          reject(e);
+        }
+      }, this.latencyMs);
+      signal.addEventListener('abort', () => {
+        clearTimeout(timer);
+        reject(new DOMException('abortado', 'AbortError'));
+      });
+    });
+  }
+
+  async healthCheck(): Promise<boolean> {
+    return true;
+  }
+}
