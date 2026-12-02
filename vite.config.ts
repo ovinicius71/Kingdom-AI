@@ -1,8 +1,35 @@
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { isApiRequestAllowed } from './src/dev/api-guard';
+
+/** Recusa chamadas às rotas /api que não venham do próprio jogo (protege a chave da OpenRouter). */
+function apiGuard(): Plugin {
+  return {
+    name: 'reino-api-guard',
+    configureServer(server) {
+      // registrado aqui (e não no retorno) roda antes dos middlewares internos, incluindo o proxy
+      server.middlewares.use((req, res, next) => {
+        const header = (name: string) => {
+          const v = req.headers[name];
+          return Array.isArray(v) ? v[0] : v;
+        };
+        const allowed = isApiRequestAllowed({
+          url: req.url ?? '',
+          origin: header('origin'),
+          secFetchSite: header('sec-fetch-site'),
+          host: header('host'),
+        });
+        if (allowed) return next();
+        res.statusCode = 403;
+        res.end('Requisição recusada: só o próprio jogo pode usar /api.');
+      });
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
+    plugins: [apiGuard()],
     server: {
       proxy: {
         '/api/ollama': {

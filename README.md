@@ -28,7 +28,7 @@ Em `.env.local`:
 
 1. Configure a OpenRouter como abaixo (chave e `VITE_CLOUD_MODEL`).
 2. Coloque `VITE_AI_MODE=cloud` no `.env.local` e rode `npm run dev`.
-3. Fique de olho no gasto na barra superior. Com 12 NPCs pensando, são cerca de 20 chamadas por minuto. Num modelo barato isso dá, por estimativa, entre US$0,30 e US$1 por hora. Ajuste `VITE_BUDGET_USD` (teto por sessão; ao atingir, os NPCs ficam só na rotina) e `VITE_CLOUD_PER_MINUTE` (com a fila cheia, os NPCs pensam com menos frequência).
+3. Fique de olho no gasto na barra superior. No máximo 4 NPCs agem por vez (anel dourado no mapa), e as conversas só acontecem com motivo. Com o modelo recomendado, `deepseek/deepseek-v4.1-flash-1017`, o gasto estimado fica entre US$0,10 e US$0,30 por hora; o raciocínio interno do modelo pode aumentar isso. Ajuste `VITE_BUDGET_USD` (teto por sessão; ao atingir, os NPCs ficam só na rotina) e `VITE_CLOUD_PER_MINUTE` (com a fila cheia, os NPCs pensam com menos frequência).
 
 ### Ollama (modelo local)
 
@@ -46,7 +46,9 @@ O jogo fala com o Ollama em `http://localhost:11434`. Para mudar, use `OLLAMA_UR
 
 A chave nunca vai para o navegador: o servidor de desenvolvimento (Vite) a injeta nas chamadas. Por isso o jogo precisa rodar com `npm run dev`, e `.env.local` fica fora do git.
 
-Nesta versão, a nuvem só é usada se o Ollama estiver fora do ar. O chat com o rei e as ordens, que usam a nuvem, chegam no plano 2.
+No modo `real`, a nuvem só é usada se o Ollama estiver fora do ar. O chat com o rei e as ordens, que usam a nuvem, chegam no plano 2.
+
+O servidor de desenvolvimento recusa chamadas a `/api` que não venham do próprio jogo, para que outro site aberto no navegador não consiga usar sua chave.
 
 ## Controles
 
