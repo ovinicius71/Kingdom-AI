@@ -1,5 +1,7 @@
 import { gameMinutes } from '../clock';
 import type { World } from '../types';
+import { hourlyBuildings } from './buildings';
+import { dailyCrisisRoll, hourlyCrises, rollHarshWinter } from './crises';
 import { dailyFarm, hourlyFarm } from './farm';
 import { hourlySatisfaction } from './satisfaction';
 import { checkStarvation, dailyStock, hourlyWood } from './stock';
@@ -48,13 +50,17 @@ function runHour(world: World, hour: number): void {
   const h = hour % 24;
   hourlyWood(world);
   hourlyFarm(world);
+  hourlyBuildings(world);
+  hourlyCrises(world);
   for (const n of Object.values(world.npcs)) checkStarvation(world, n);
   hourlySatisfaction(world);
   if (h === 6) {
+    rollHarshWinter(world);
     dailyStock(world);
     dailyFarm(world);
     payGuard(world);
   }
+  if (h === 12) dailyCrisisRoll(world);
   if (h === 18) collectTaxes(world);
   for (const fn of extraHourly) fn(world, hour);
 }
