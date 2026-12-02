@@ -146,7 +146,7 @@ function composeLot(id: BuildingId, done: boolean, put: Put): void {
 // ---------- caminhos ----------
 
 /** Dijkstra numa grade: andar sobre caminho existente é mais barato, então as ruas se juntam. */
-function route(grid: Grid, solid: boolean[][], from: Vec2, to: Vec2, jitter: () => number): void {
+function route(grid: Grid, solid: boolean[][], from: Vec2, to: Vec2, jitter: (x: number, y: number) => number): void {
   const H = grid.length;
   const W = grid[0].length;
   const dist = new Float64Array(W * H).fill(Infinity);
@@ -198,7 +198,7 @@ function route(grid: Grid, solid: boolean[][], from: Vec2, to: Vec2, jitter: () 
       const j = idx(X, Y);
       if (solid[Y][X] && j !== target) continue;
       const t = grid[Y][X];
-      const nd = d + (t === 'path' || t === 'well' ? 0.35 : 1 + jitter() * 0.25);
+      const nd = d + (t === 'path' || t === 'well' ? 0.35 : 1 + jitter(X, Y) * 0.25);
       if (nd < dist[j]) {
         dist[j] = nd;
         prev[j] = i;
@@ -212,6 +212,13 @@ function route(grid: Grid, solid: boolean[][], from: Vec2, to: Vec2, jitter: () 
     const y = (i - x) / W;
     if (!solid[y][x] && grid[y][x] !== 'well') grid[y][x] = 'path';
   }
+}
+
+/** Número de 0 a 1 fixo para cada posição: as ruas não mudam quando outra coisa no mapa muda. */
+function hash01(seed: number, x: number, y: number): number {
+  let h = (seed ^ Math.imul(x, 374761393) ^ Math.imul(y, 668265263)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
 // ---------- mapa completo ----------
@@ -265,11 +272,15 @@ export function buildMapGrid(world: World, mode: BuildingMode): Grid {
   };
   for (const l of Object.values(world.map.locations)) compose(l, mode, put, world);
   for (const [id, b] of Object.entries(world.economy.buildings)) if (b) composeLot(id as BuildingId, b.done, put);
+  // os lotes nunca entram nas rotas (nem vazios): assim começar uma obra não mexe nas ruas
+  for (const lot of Object.values(BUILDING_LOTS)) {
+    for (let yy = lot.y; yy < lot.y + lot.h; yy++) for (let xx = lot.x; xx < lot.x + lot.w; xx++) if (yy < H && xx < W) solid[yy][xx] = true;
+  }
 
   // 4. caminhos de cada porta (e das áreas abertas) até o poço
   const praca = world.map.locations.praca;
   const well = { x: praca.rect.x + Math.floor(praca.rect.w / 2), y: praca.rect.y + Math.floor(praca.rect.h / 2) };
-  const jitter = () => rng.next();
+  const jitter = (x: number, y: number) => hash01(world.seed, x, y);
   const starts: Vec2[] = [];
   for (const l of Object.values(world.map.locations)) {
     if (INDOOR_KINDS.includes(l.kind)) {
@@ -288,12 +299,13 @@ export function buildMapGrid(world: World, mode: BuildingMode): Grid {
     route(grid, solid, s, well, jitter);
   }
 
-  // 5. decoração solta (só em terreno livre)
+  // 5. decoração solta (só em terreno livre), com RNG própria: não depende de quantas rotas foram calculadas
+  const deco = createRng(world.seed ^ 0x51ed27);
   for (let y = 1; y < H - 1; y++) {
     for (let x = 1; x < W - 1; x++) {
       if (solid[y][x] || locationAt(world.map, { x, y })) continue;
       const t = grid[y][x];
-      const r = rng.next();
+      const r = deco.next();
       if ((t === 'grass' || t === 'tall') && r < 0.04) grid[y][x] = 'bush';
       else if (t === 'tall' && r < 0.07) grid[y][x] = 'tree';
     }

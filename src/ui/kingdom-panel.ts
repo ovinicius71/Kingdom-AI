@@ -6,6 +6,7 @@ import { kingdomSatisfaction } from '../sim/economy/satisfaction';
 import type { BuildingId, Cargo, CropId, Decree, TaxLevel, UnrestStage } from '../sim/economy/types';
 import { formatGameMinutes } from '../sim/clock';
 import { isHiddenIndoors, type BuildingMode } from '../art/layout';
+import { setHtmlIfChanged } from './safe-ui';
 import { locationAt } from '../sim/map';
 import type { NpcId, World } from '../sim/types';
 
@@ -149,6 +150,8 @@ export interface KingdomDeps {
   receive(audienceId: string): NpcId | null;
   dismiss(audienceId: string): void;
   mode(): BuildingMode;
+  /** Seleciona em todo lugar (mapa, observador e esta ficha). */
+  select?(npcId: NpcId): void;
 }
 
 export interface KingdomPanel { show(): void; hide(): void; toggle(): void; selectNpc(id: NpcId): void; readonly visible: boolean }
@@ -208,6 +211,7 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
     <details class="kg-people"><summary>Pessoas</summary><ul class="kg-people-list"></ul></details>`;
   const q = <T extends HTMLElement>(s: string) => el.querySelector(s) as T;
   const decreeFeedback = q<HTMLParagraphElement>('.kg-decree-feedback');
+  q<HTMLDetailsElement>('.kg-people').addEventListener('toggle', () => renderPeople());
 
   const send = (d: Decree) => {
     const err = deps.issue(d);
@@ -242,11 +246,15 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
     if (b.dataset.tax) return send({ kind: 'impostos', level: b.dataset.tax as TaxLevel });
     if (b.dataset.receive) {
       const npcId = deps.receive(b.dataset.receive);
-      if (npcId) selectNpc(npcId);
+      if (npcId) {
+        if (deps.select) deps.select(npcId);
+        else selectNpc(npcId);
+      }
       return render();
     }
     if (b.dataset.person) {
-      selectNpc(b.dataset.person);
+      if (deps.select) deps.select(b.dataset.person);
+      else selectNpc(b.dataset.person);
       return;
     }
     if (b.dataset.dismiss) {
@@ -295,11 +303,11 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
 
   function renderAudiences(): void {
     const list = audiencesView(world);
-    q('.kg-audiences').innerHTML = list.length
+    setHtmlIfChanged(q<HTMLElement>('.kg-audiences'), list.length
       ? `<h3>Audiências (${list.length})</h3><ul class="kg-aud-list">${list
           .map((a) => `<li><strong>${esc(a.nome)}</strong>: ${esc(a.motivo)}<div class="kg-row"><button type="button" data-receive="${esc(a.id)}">Receber</button><button type="button" data-dismiss="${esc(a.id)}">Dispensar</button></div></li>`)
           .join('')}</ul>`
-      : '';
+      : '');
   }
 
   function renderSubject(): void {
@@ -349,9 +357,9 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
   function renderPeople(): void {
     const box = q<HTMLDetailsElement>('.kg-people');
     if (!box.open) return; // só redesenha aberta (evita engolir cliques à toa)
-    q('.kg-people-list').innerHTML = peopleView(world, deps.mode())
+    setHtmlIfChanged(q<HTMLElement>('.kg-people-list'), peopleView(world, deps.mode())
       .map((p) => `<li><button type="button" data-person="${esc(p.id)}" class="kg-person${p.id === selected ? ' kg-person-sel' : ''}">${esc(p.nome)}</button> <span class="kg-muted">${esc(p.onde)}${p.escondido ? ' (dentro)' : ''}</span></li>`)
-      .join('');
+      .join(''));
   }
 
   function render(): void {

@@ -112,3 +112,19 @@ test('quem está dentro de prédio some no modo telhados, não no corte', () => 
   n.pos = { ...loc('praca').entry };
   expect(isHiddenIndoors(w, n, 'telhados')).toBe(false);
 });
+
+test('começar uma obra só muda o próprio lote (nada mais no mapa)', () => {
+  for (const seed of [1, 7, 42]) {
+    const wa = createWorld(seed);
+    const before = buildMapGrid(wa, 'telhados');
+    wa.economy.buildings.celeiro = { id: 'celeiro', progressHours: 0, requiredHours: 24, effect: 1, done: false };
+    const after = buildMapGrid(wa, 'telhados');
+    const lot = { x: 2, y: 11, w: 8, h: 2 };
+    let diffs = 0;
+    for (let y = 0; y < 48; y++) for (let x = 0; x < 64; x++) {
+      const inLot = x >= lot.x && x < lot.x + lot.w && y >= lot.y && y < lot.y + lot.h;
+      if (!inLot && before[y][x] !== after[y][x]) diffs++;
+    }
+    expect(diffs, `seed ${seed}`).toBe(0);
+  }
+});

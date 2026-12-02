@@ -9,6 +9,7 @@ import type { LlmProvider, ProviderId } from './ai/types';
 import { MindSystem } from './mind/mind-system';
 import { ObserverLog } from './observer/log';
 import type { BuildingMode } from './art/layout';
+import { readMode, saveMode } from './ui/safe-ui';
 import { WorldScene } from './render/world-scene';
 import { advanceClock, formatGameTime } from './sim/clock';
 import { createRng } from './sim/rng';
@@ -80,15 +81,22 @@ const kingdom = mountKingdomPanel(document.getElementById('kingdom')!, world, {
   receive: (id) => receiveAudience(world, id)?.npcId ?? null,
   dismiss: (id) => void dismissAudience(world, id),
   mode: () => mode,
+  select: (id) => selectEverywhere(id),
 });
 mountGameOver(document.getElementById('game-over')!, world);
 
-const MODE_KEY = 'reino.modo';
-let mode: BuildingMode = localStorage.getItem(MODE_KEY) === 'corte' ? 'corte' : 'telhados';
+const storage = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+})();
+let mode: BuildingMode = readMode(storage);
 
 const toggleMode = () => {
   mode = mode === 'telhados' ? 'corte' : 'telhados';
-  localStorage.setItem(MODE_KEY, mode);
+  saveMode(storage, mode);
 };
 
 const togglePause = () => (world.clock.paused = !world.clock.paused);
@@ -126,12 +134,15 @@ const scene = new WorldScene({
   },
   getActiveTurns: () => mind.activeTurns(),
   getMode: () => mode,
-  onSelectNpc: (id) => {
-    scene.selectNpc(id);
-    observer.selectNpc(id);
-    kingdom.selectNpc(id);
-  },
+  onSelectNpc: (id) => selectEverywhere(id),
 });
+
+/** Seleciona a pessoa no mapa, no observador e na ficha do rei. */
+function selectEverywhere(id: string): void {
+  scene.selectNpc(id);
+  observer.selectNpc(id);
+  kingdom.selectNpc(id);
+}
 
 new Phaser.Game({
   type: Phaser.AUTO,
