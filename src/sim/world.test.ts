@@ -1,4 +1,6 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
+import { GAME_MS_PER_HOUR, START_HOUR } from './clock';
+import { chooseRoutineTask } from './routine';
 import { createWorld, stepWorld } from './world';
 import type { Npc } from './types';
 
@@ -106,4 +108,48 @@ test('despertar escalonado: cada um começa descansando por um tempo diferente',
   expect(Math.min(...ms)).toBeGreaterThanOrEqual(2000);
   expect(Math.max(...ms)).toBeLessThanOrEqual(40_000);
   expect(new Set(ms).size).toBeGreaterThan(10);
+});
+
+describe('moradias', () => {
+  const w = createWorld(3);
+  const inside = (id: string) => {
+    const n = w.npcs[id];
+    const r = w.map.locations[n.home].rect;
+    return n.pos.x >= r.x && n.pos.x < r.x + r.w && n.pos.y >= r.y && n.pos.y < r.y + r.h;
+  };
+
+  test('corte nas mansões, realeza no castelo, clérigo na igreja, capitã no quartel', () => {
+    expect(w.npcs.chanceler.home).toBe('mansao_1');
+    expect(w.npcs.aldric.home).toBe('mansao_2');
+    expect(w.npcs.nobre_ambicioso.home).toBe('mansao_3');
+    expect(w.npcs.irmao_rei.home).toBe('sala_do_trono');
+    expect(w.npcs.filha_rei.home).toBe('sala_do_trono');
+    expect(w.npcs.capitao_guarda.home).toBe('quartel');
+    expect(w.npcs.sacerdote.home).toBe('igreja');
+    for (const id of ['mestre_obras', 'espia_mor', 'ferreiro', 'padeira', 'campones']) expect(w.map.locations[w.npcs[id].home].kind, id).toBe('casa');
+  });
+
+  test('povo mora conforme o ofício; o resto divide casas de 3', () => {
+    const byRole: Record<string, string> = { 'servo do castelo': 'sala_do_trono', soldado: 'quartel', coroinha: 'igreja', carcereiro: 'prisao' };
+    const perHouse: Record<string, number> = {};
+    for (const n of Object.values(w.npcs).filter((n) => !n.mind)) {
+      if (byRole[n.role]) expect(n.home, n.name).toBe(byRole[n.role]);
+      else {
+        expect(w.map.locations[n.home].kind, n.name).toBe('casa');
+        perHouse[n.home] = (perHouse[n.home] ?? 0) + 1;
+      }
+    }
+    expect(Math.max(...Object.values(perHouse))).toBeLessThanOrEqual(3);
+  });
+
+  test('todos nascem dentro da própria moradia', () => {
+    for (const id of Object.keys(w.npcs)) expect(inside(id), id).toBe(true);
+  });
+
+  test('à noite a realeza vai descansar no castelo', () => {
+    const r = w.npcs.irmao_rei;
+    r.needs.fome = 0;
+    w.clock.simMs = (23 - START_HOUR) * GAME_MS_PER_HOUR; // 23:00 do dia 1
+    expect(chooseRoutineTask(w, r)).toEqual({ tipo: 'descansar', params: { local: 'sala_do_trono' } });
+  });
 });

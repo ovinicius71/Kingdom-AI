@@ -1,6 +1,6 @@
 import type { LocationId, Vec2 } from './types';
 
-export type LocationKind = 'castelo' | 'praca' | 'mercado' | 'fazenda' | 'floresta' | 'quartel' | 'prisao' | 'igreja' | 'taverna' | 'casa';
+export type LocationKind = 'castelo' | 'praca' | 'mercado' | 'fazenda' | 'floresta' | 'quartel' | 'prisao' | 'igreja' | 'taverna' | 'casa' | 'mansao';
 
 export interface Location {
   id: LocationId;
@@ -30,13 +30,17 @@ const FIXED: [LocationId, string, LocationKind, number, number, number, number][
   ['praca', 'Praça', 'praca', 26, 14, 12, 8],
   ['mercado', 'Mercado', 'mercado', 40, 14, 8, 8],
   ['fazendas', 'Fazendas', 'fazenda', 2, 34, 28, 12],
+  // mansões da corte no canto sudeste (casa chique com jardim)
+  ['mansao_1', 'Mansão do Chanceler', 'mansao', 34, 35, 8, 7],
+  ['mansao_2', 'Mansão de Aldric', 'mansao', 44, 35, 8, 7],
+  ['mansao_3', 'Mansão de Severino', 'mansao', 54, 35, 8, 7],
 ];
 
 /** Posições das casas (4x3): duas fileiras largas no meio e um bloco no canto sudeste. */
 function houseSlots(): { x: number; y: number }[] {
   const slots: { x: number; y: number }[] = [];
+  // casas só nas duas fileiras centrais: o canto sudeste é das mansões
   for (const y of [24, 28]) for (let x = 2; x + 4 <= 62; x += 5) slots.push({ x, y });
-  for (const y of [35, 39, 43]) for (let x = 32; x + 4 <= 62; x += 5) slots.push({ x, y });
   return slots;
 }
 

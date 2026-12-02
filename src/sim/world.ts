@@ -10,12 +10,37 @@ import type { Npc, World } from './types';
 export const SIM_STEP_MS = 100;
 const BACKGROUND_PER_HOUSE = 3;
 
+/** Quem da corte não mora numa casa comum. */
+const MIND_HOMES: Record<string, string> = {
+  chanceler: 'mansao_1',
+  aldric: 'mansao_2',
+  nobre_ambicioso: 'mansao_3',
+  irmao_rei: 'sala_do_trono',
+  filha_rei: 'sala_do_trono',
+  capitao_guarda: 'quartel',
+  sacerdote: 'igreja',
+};
+/** Ofícios do povo que moram no próprio lugar de trabalho. */
+const ROLE_HOMES: Record<string, string> = { 'servo do castelo': 'sala_do_trono', soldado: 'quartel', coroinha: 'igreja', carcereiro: 'prisao' };
+
 export function createWorld(seed: number, opts: { backgroundCount?: number } = {}): World {
   const rng = createRng(seed);
   const backgroundCount = opts.backgroundCount ?? 40;
-  const homeCount = MIND_CAST.length + Math.ceil(backgroundCount / BACKGROUND_PER_HOUSE);
-  const map = createDefaultMap(homeCount);
   const background = createBackgroundCast(rng, backgroundCount);
+  // moradias: corte e ofícios com casa própria; o resto ganha uma casa (mente) ou divide de 3 (povo)
+  const homes: Record<string, string> = {};
+  let nextHouse = 1;
+  for (const c of MIND_CAST) homes[c.id] = MIND_HOMES[c.id] ?? `casa_${nextHouse++}`;
+  const commoners = background.filter((c) => !ROLE_HOMES[c.role]);
+  for (const c of background) if (ROLE_HOMES[c.role]) homes[c.id] = ROLE_HOMES[c.role];
+  commoners.forEach((c, i) => (homes[c.id] = `casa_${nextHouse + Math.floor(i / BACKGROUND_PER_HOUSE)}`));
+  const homeCount = nextHouse - 1 + Math.ceil(commoners.length / BACKGROUND_PER_HOUSE);
+  const map = createDefaultMap(homeCount);
+  /** Ponto sorteado dentro da moradia (longe da borda). */
+  const spawn = (home: string) => {
+    const r = map.locations[home].rect;
+    return { x: r.x + 1 + rng.next() * (r.w - 2), y: r.y + 1 + rng.next() * (r.h - 2) };
+  };
 
   const mkNpc = (c: CastEntry, home: string, withMind: boolean): Npc => ({
     id: c.id,
@@ -24,7 +49,7 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
     role: c.role,
     home,
     workplace: c.workplace,
-    pos: { ...map.locations[home].entry },
+    pos: spawn(home),
     traits: { ...c.traits },
     needs: { fome: rng.int(0, 40), energia: rng.int(70, 100) },
     purse: c.purse,
@@ -52,11 +77,8 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
   });
 
   const npcs: Record<string, Npc> = {};
-  MIND_CAST.forEach((c, i) => (npcs[c.id] = mkNpc(c, `casa_${i + 1}`, true)));
-  background.forEach((c, i) => {
-    const home = `casa_${MIND_CAST.length + 1 + Math.floor(i / BACKGROUND_PER_HOUSE)}`;
-    npcs[c.id] = mkNpc(c, home, false);
-  });
+  for (const c of MIND_CAST) npcs[c.id] = mkNpc(c, homes[c.id], true);
+  for (const c of background) npcs[c.id] = mkNpc(c, homes[c.id], false);
 
   // relações iniciais leves entre os NPCs com mente; com o rei, conforme a lealdade
   const minds = Object.values(npcs).filter((n) => n.mind);

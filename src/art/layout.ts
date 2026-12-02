@@ -8,7 +8,7 @@ import type { Npc, Vec2, World } from '../sim/types';
 export type BuildingMode = 'telhados' | 'corte';
 
 /** Locais com teto: no modo "telhados" quem está dentro não aparece. */
-export const INDOOR_KINDS: readonly LocationKind[] = ['castelo', 'igreja', 'quartel', 'prisao', 'taverna', 'casa'];
+export const INDOOR_KINDS: readonly LocationKind[] = ['castelo', 'igreja', 'quartel', 'prisao', 'taverna', 'casa', 'mansao'];
 
 /** Lotes fixos das construções da economia (em tiles). */
 export const BUILDING_LOTS: Record<BuildingId, { x: number; y: number; w: number; h: number }> = {
@@ -42,7 +42,7 @@ export function visualSignature(world: World, mode: BuildingMode): string {
 }
 
 /** Tiles abertos (a clareira em volta dos prédios): quem está neles continua visível. */
-const OPEN_TILES = new Set(['grass', 'tall', 'bush', 'flowers', 'path']);
+const OPEN_TILES = new Set(['grass', 'tall', 'bush', 'flowers', 'path', 'hedge']);
 
 /**
  * No modo telhados, some quem está dentro de um local coberto. Com o grid desenhado,
@@ -87,6 +87,15 @@ const TAVERN: Plan = [
   ['plum_l', 'plum', 'plum', 'plum', 'plum_r'],
   ['timber_win', 'timber', 'timber_win', 'timber2', 'timber_win'],
   ['timber_win', 'sign_tavern', 'timber_door', 'timber', 'timber_win'],
+];
+
+/** Casa chique do protótipo (5×5) como mansão da corte. */
+const MANOR: Plan = [
+  [_, _, _, 'chimney', _],
+  ['plum_tl', 'plum_t', 'plum_t', 'plum_t', 'plum_tr'],
+  ['plum_l', 'plum', 'plum', 'plum', 'plum_r'],
+  ['timber_win', 'timber', 'timber_win', 'timber2', 'timber_win'],
+  ['timber_win', 'timber2', 'timber_door', 'timber', 'timber_win'],
 ];
 
 /** Assenta uma planta com o canto (px, py); null mantém o terreno (clareira). */
@@ -173,6 +182,22 @@ function compose(l: Location, mode: BuildingMode, put: Put, world: World): void 
       }
       stamp(TAVERN, door.x - 2, y + h - TAVERN.length, put);
       break;
+    case 'mansao': {
+      if (corte) {
+        cutaway(l, 'timber', 'floor_wood', put);
+        put(door.x, door.y, 'timber_door');
+        break;
+      }
+      // jardim: sebe na volta, canteiros de flores e a casa chique no meio
+      for (let yy = y; yy < y + h; yy++) {
+        for (let xx = x; xx < x + w; xx++) {
+          const edge = yy === y || xx === x || xx === x + w - 1;
+          put(xx, yy, edge ? 'hedge' : hash01(world.seed + 11, xx, yy) < 0.35 ? 'flowers' : 'grass', true);
+        }
+      }
+      stamp(MANOR, door.x - 2, y + h - MANOR.length, put);
+      break;
+    }
     case 'quartel':
     case 'prisao': {
       if (corte) {

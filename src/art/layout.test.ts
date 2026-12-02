@@ -65,7 +65,7 @@ test('praça tem poço; caminho liga a porta de cada prédio ao poço', () => {
     }
   }
   for (const l of Object.values(w.map.locations)) {
-    if (!['casa', 'castelo', 'igreja', 'quartel', 'prisao', 'taverna'].includes(l.kind)) continue;
+    if (!['casa', 'mansao', 'castelo', 'igreja', 'quartel', 'prisao', 'taverna'].includes(l.kind)) continue;
     const d = doorOf(l);
     expect(reach.has(`${d.x},${d.y + 1}`), `porta de ${l.id}`).toBe(true);
   }
@@ -147,4 +147,19 @@ test('telhados: quem está na clareira em volta do prédio aparece; quem está n
   expect(isHiddenIndoors(w, n, 'telhados', g)).toBe(false);
   n.pos = { x: buildingCell![0] + 0.5, y: buildingCell![1] + 0.5 };
   expect(isHiddenIndoors(w, n, 'telhados', g)).toBe(true);
+});
+
+test('mansões: casa chique do protótipo com porta na entrada e jardim em volta', () => {
+  for (const mode of ['telhados', 'corte'] as const) {
+    const g = buildMapGrid(w, mode);
+    for (const id of ['mansao_1', 'mansao_2', 'mansao_3']) {
+      const l = loc(id);
+      const d = doorOf(l);
+      expect(g[d.y][d.x], id + ' ' + mode).toBe('timber_door');
+      if (mode === 'telhados') {
+        const tiles = new Set(g.slice(l.rect.y, l.rect.y + l.rect.h).flatMap((r) => r.slice(l.rect.x, l.rect.x + l.rect.w)));
+        expect(tiles.has('plum_tl') && tiles.has('chimney') && tiles.has('hedge') && tiles.has('flowers'), id).toBe(true);
+      }
+    }
+  }
 });

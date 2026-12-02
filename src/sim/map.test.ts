@@ -41,3 +41,13 @@ test('findLocation ignora caixa e acento', () => {
   expect(findLocation(map, 'sala do trono')?.id).toBe('sala_do_trono');
   expect(findLocation(map, 'Lua')).toBeNull();
 });
+
+test('três mansões no canto sudeste, sem encostar nas casas nem nas fazendas', () => {
+  for (const id of ['mansao_1', 'mansao_2', 'mansao_3']) {
+    const m = map.locations[id];
+    expect(m?.kind, id).toBe('mansao');
+    expect(m.rect.x).toBeGreaterThanOrEqual(32);
+    expect(m.rect.y).toBeGreaterThanOrEqual(33);
+  }
+  for (const l of Object.values(map.locations).filter((l) => l.kind === 'casa')) expect(l.rect.y, l.id).toBeLessThan(32);
+});
