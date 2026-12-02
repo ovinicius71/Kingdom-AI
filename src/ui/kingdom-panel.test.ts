@@ -16,6 +16,7 @@ const issue = (d: Parameters<typeof issueDecree>[1]): Order => {
 };
 
 test('estação, inverno e comida com alerta', () => {
+  w.economy.food = 120;
   const v = kingdomView(w);
   expect(v.estacao).toBe('Primavera, dia 1 de 3');
   expect(v.invernoEm).toBe('Inverno em 9 dias');
