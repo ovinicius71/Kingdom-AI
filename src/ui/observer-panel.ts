@@ -1,4 +1,5 @@
 import { describeAction } from '../mind/prompt';
+import { economyTruthView } from './kingdom-panel';
 import type { ConversationLog, ObserverLog, ThoughtLog } from '../observer/log';
 import { formatGameMinutes } from '../sim/clock';
 import { describeRelation, getRelation } from '../sim/relations';
@@ -74,11 +75,12 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 /** Afinidade -100..100 → vermelho..verde. */
 const affinityColor = (v: number) => `hsl(${Math.round(((v + 100) / 200) * 120)}, 45%, ${30 + Math.abs(v) / 10}%)`;
 
-type Tab = 'npc' | 'timeline' | 'relations' | 'calls';
+type Tab = 'npc' | 'timeline' | 'relations' | 'economy' | 'calls';
 const TABS: [Tab, string][] = [
   ['npc', 'Pessoa'],
   ['timeline', 'Linha do tempo'],
   ['relations', 'Relações'],
+  ['economy', 'Economia'],
   ['calls', 'Chamadas'],
 ];
 
@@ -161,6 +163,26 @@ export function mountObserverPanel(el: HTMLElement, world: World, log: ObserverL
       </table></div>`;
   }
 
+  function renderEconomy(): string {
+    const t = economyTruthView(world);
+    const diff = t.tesouroReal - t.tesouroDeclarado;
+    const desvios = t.desvios.length
+      ? `<ul>${t.desvios.map((d) => `<li>${esc(d.nome)}: ${d.total} de ouro</li>`).join('')}</ul>`
+      : '<p class="ob-muted">Ninguém desviou nada (ainda).</p>';
+    const ordens = t.ordens.length
+      ? `<ul>${t.ordens.map((o) => `<li>${esc(o.decreto)}, ${esc(o.responsavel)}: <strong>${esc(o.modo)}</strong>${o.percentual ? ` (${o.percentual}%)` : ''}</li>`).join('')}</ul>`
+      : '<p class="ob-muted">Nenhuma ordem executada.</p>';
+    const livro = t.livro
+      .map((l) => `<tr${l.diferenca ? ' class="ob-err"' : ''}><td>${esc(l.hora)}</td><td>${esc(l.descricao)}</td><td>${l.declarado.toFixed(1)}</td><td>${l.real.toFixed(1)}</td></tr>`)
+      .join('');
+    return `
+      <section><h3>Tesouro</h3><p>Real: <strong>${t.tesouroReal}</strong>; o rei acha que tem: ${t.tesouroDeclarado}${diff ? ` <span class="ob-errmsg">(diferença ${diff > 0 ? '+' : ''}${diff})</span>` : ''}</p>
+      <p>Taxa real: ${esc(t.taxaReal)}${t.desvioImpostos ? ` (o cobrador embolsa ${t.desvioImpostos}%)` : ''}</p></section>
+      <section><h3>Quem desviou quanto</h3>${desvios}</section>
+      <section><h3>Ordens: como foram cumpridas de verdade</h3>${ordens}</section>
+      <section><h3>Livro-caixa (declarado × real)</h3><table class="ob-ledger"><thead><tr><th>Hora</th><th>O quê</th><th>Declarado</th><th>Real</th></tr></thead><tbody>${livro}</tbody></table></section>`;
+  }
+
   function renderCalls(): string {
     const calls = [...log.calls].reverse().slice(0, 100);
     if (!calls.length) return '<p class="ob-muted">Nenhuma chamada à IA ainda.</p>';
@@ -183,7 +205,7 @@ export function mountObserverPanel(el: HTMLElement, world: World, log: ObserverL
     if (!visible) return;
     const scroll = body.scrollTop;
     el.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-    body.innerHTML = tab === 'npc' ? renderNpc() : tab === 'timeline' ? renderTimeline() : tab === 'relations' ? renderRelations() : renderCalls();
+    body.innerHTML = tab === 'npc' ? renderNpc() : tab === 'timeline' ? renderTimeline() : tab === 'relations' ? renderRelations() : tab === 'economy' ? renderEconomy() : renderCalls();
     body.scrollTop = scroll;
   }
 
@@ -219,7 +241,7 @@ export function mountObserverPanel(el: HTMLElement, world: World, log: ObserverL
     true,
   );
   log.subscribe(schedule);
-  setInterval(() => tab === 'npc' && schedule(), 1000);
+  setInterval(() => (tab === 'npc' || tab === 'economy') && schedule(), 1000);
 
   return {
     show() {

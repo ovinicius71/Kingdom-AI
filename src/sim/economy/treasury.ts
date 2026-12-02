@@ -13,7 +13,7 @@ export const DESERT_BELOW = 20;
 
 export function addLedger(world: World, descricao: string, declarado: number, real: number): void {
   const l = world.economy.ledger;
-  l.push({ timeMin: gameMinutes(world.clock), descricao, declarado, real });
+  l.push({ timeMin: gameMinutes(world.clock), descricao, declarado: declarado + 0, real: real + 0 }); // + 0 tira o -0
   if (l.length > MAX_LEDGER) l.splice(0, l.length - MAX_LEDGER);
 }
 

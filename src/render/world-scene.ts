@@ -1,6 +1,15 @@
 import Phaser from 'phaser';
 import type { LocationKind } from '../sim/map';
+import { BUILDINGS } from '../sim/economy/buildings';
+import type { BuildingId } from '../sim/economy/types';
 import type { NpcId, World } from '../sim/types';
+
+/** Lotes fixos das construções no mapa (em tiles). */
+const BUILDING_LOTS: Record<BuildingId, { x: number; y: number; w: number; h: number }> = {
+  celeiro: { x: 2, y: 11, w: 8, h: 2 },
+  moinho: { x: 40, y: 11, w: 8, h: 2 },
+  deposito: { x: 50, y: 22, w: 12, h: 2 },
+};
 
 export const TILE = 16;
 
@@ -36,6 +45,7 @@ export class WorldScene extends Phaser.Scene {
   private sprites = new Map<NpcId, NpcSprite>();
   private bubbles = new Map<NpcId, Phaser.GameObjects.Text>();
   private selected: NpcId | null = null;
+  private buildingSprites = new Map<BuildingId, { rect: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }>();
   private dragging = false;
 
   constructor(private deps: WorldSceneDeps) {
@@ -104,7 +114,32 @@ export class WorldScene extends Phaser.Scene {
     this.sync();
   }
 
+  private syncBuildings(): void {
+    for (const b of Object.values(this.deps.world.economy.buildings)) {
+      if (!b) continue;
+      let s = this.buildingSprites.get(b.id);
+      if (!s) {
+        const lot = BUILDING_LOTS[b.id];
+        const rect = this.add.rectangle(lot.x * TILE, lot.y * TILE, lot.w * TILE, lot.h * TILE, 0x8d6e4c).setOrigin(0).setStrokeStyle(1, 0x1d140c, 0.6);
+        const label = this.add.text(lot.x * TILE + 4, lot.y * TILE + 4, '', {
+          fontFamily: '"Alegreya Sans", system-ui, sans-serif',
+          fontSize: '12px',
+          color: '#fff8e6',
+          stroke: '#1d140c',
+          strokeThickness: 3,
+        });
+        s = { rect, label };
+        this.buildingSprites.set(b.id, s);
+      }
+      const nome = BUILDINGS[b.id].nome;
+      const text = b.done ? nome : `${nome} (obra ${Math.floor((b.progressHours / b.requiredHours) * 100)}%)`;
+      if (s.label.text !== text) s.label.setText(text);
+      s.rect.setFillStyle(b.done ? 0xa0784a : 0x8d6e4c, b.done ? 1 : 0.6);
+    }
+  }
+
   private sync(): void {
+    this.syncBuildings();
     const { world } = this.deps;
     const now = world.clock.simMs;
     const active = new Set(this.deps.getActiveTurns());

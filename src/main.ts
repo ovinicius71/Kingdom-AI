@@ -12,6 +12,9 @@ import { WorldScene } from './render/world-scene';
 import { advanceClock, formatGameTime } from './sim/clock';
 import { createRng } from './sim/rng';
 import { createWorld, stepWorld } from './sim/world';
+import { issueDecree } from './sim/economy/orders';
+import { mountGameOver } from './ui/game-over';
+import { mountKingdomPanel } from './ui/kingdom-panel';
 import { mountObserverPanel } from './ui/observer-panel';
 import { mountTopBar } from './ui/top-bar';
 
@@ -36,9 +39,16 @@ gateway.onCall = (c) => log.addCall(c);
 const mind = new MindSystem(world, gateway, log, createRng(seed + 1));
 
 const app = document.getElementById('app')!;
-app.innerHTML = '<header id="top-bar"></header><main id="game"><aside id="observer"></aside></main>';
+app.innerHTML = '<header id="top-bar"></header><main id="game"><aside id="kingdom"></aside><aside id="observer"></aside><div id="game-over"></div></main>';
 
 const observer = mountObserverPanel(document.getElementById('observer')!, world, log);
+const kingdom = mountKingdomPanel(document.getElementById('kingdom')!, world, {
+  issue: (d) => {
+    const r = issueDecree(world, d);
+    return r.ok ? null : r.error;
+  },
+});
+mountGameOver(document.getElementById('game-over')!, world);
 
 const togglePause = () => (world.clock.paused = !world.clock.paused);
 const setSpeed = (s: 1 | 2 | 3) => (world.clock.speed = s);
@@ -62,6 +72,7 @@ const topBar = mountTopBar(document.getElementById('top-bar')!, {
   onTogglePause: togglePause,
   onSpeed: setSpeed,
   onToggleObserver: () => observer.toggle(),
+  onToggleKingdom: () => kingdom.toggle(),
 });
 
 const scene = new WorldScene({
@@ -93,6 +104,7 @@ window.addEventListener('keydown', (e) => {
     togglePause();
   } else if (e.key === '1' || e.key === '2' || e.key === '3') setSpeed(Number(e.key) as 1 | 2 | 3);
   else if (e.key.toLowerCase() === 'o') observer.toggle();
+  else if (e.key.toLowerCase() === 'r') kingdom.toggle();
   else return;
   topBar.refresh();
 });

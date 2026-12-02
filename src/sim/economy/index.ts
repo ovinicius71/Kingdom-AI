@@ -82,6 +82,9 @@ function runHour(world: World, hour: number): void {
   if (h === 12) dailyCrisisRoll(world);
   if (h === 18) collectTaxes(world);
   for (const fn of extraHourly) fn(world, hour);
+  if (!world.economy.gameOver && !Object.values(world.npcs).some((n) => n.alive)) {
+    world.economy.gameOver = { reason: 'Não sobrou ninguém no reino', timeMin: gameMinutes(world.clock) };
+  }
 }
 
 /** Roda cada hora inteira de jogo ainda não processada, em ordem, uma única vez. */

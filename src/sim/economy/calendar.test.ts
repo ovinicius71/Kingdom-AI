@@ -53,3 +53,11 @@ test('fim de jogo para os ticks', () => {
   stepEconomy(w);
   expect(seen).toEqual([]);
 });
+
+test('todos mortos → fim de jogo', () => {
+  const w = createWorld(1);
+  for (const n of Object.values(w.npcs)) n.alive = false;
+  w.clock.simMs += GAME_MS_PER_HOUR;
+  stepEconomy(w);
+  expect(w.economy.gameOver?.reason).toBe('Não sobrou ninguém no reino');
+});
