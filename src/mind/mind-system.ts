@@ -166,7 +166,7 @@ export class MindSystem {
       if (seq <= this.lastEventSeq) continue;
       this.lastEventSeq = seq;
       if (e.importance < IMPORTANT_THRESHOLD) continue;
-      const involved = new Set([e.actorId, ...(e.targetId ? [e.targetId] : []), ...witnessesOf(this.world, e)]);
+      const involved = new Set([e.actorId, ...(e.targetId ? [e.targetId] : []), ...witnessesOf(this.world, e), ...(e.notified ?? [])]);
       for (const id of involved) {
         const n = this.world.npcs[id];
         if (!n?.mind || !n.alive) continue;

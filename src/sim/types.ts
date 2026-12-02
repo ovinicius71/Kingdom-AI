@@ -111,6 +111,8 @@ export interface WorldEvent {
   visibility: Visibility;
   importance: number;
   description: string;
+  /** Mentes avisadas por proclamação (reagem como se tivessem visto). */
+  notified?: NpcId[];
 }
 
 export interface PendingConversation { id: string; aId: NpcId; bId: NpcId; objetivo: string; startedAtSimMs: number }
