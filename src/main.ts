@@ -9,7 +9,7 @@ import type { LlmProvider, ProviderId } from './ai/types';
 import { MindSystem } from './mind/mind-system';
 import { ObserverLog } from './observer/log';
 import type { BuildingMode } from './art/layout';
-import { readMode, saveMode } from './ui/safe-ui';
+import { readMode, saveMode, shortcutAction } from './ui/safe-ui';
 import { WorldScene } from './render/world-scene';
 import { advanceClock, formatGameTime } from './sim/clock';
 import { createRng } from './sim/rng';
@@ -175,19 +175,17 @@ new Phaser.Game({
 
 window.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
-  if (t.closest('input, textarea, select')) return;
-  if (e.code === 'Space') {
-    e.preventDefault();
-    togglePause();
-  } else if (e.key === '1' || e.key === '2' || e.key === '3') setSpeed(Number(e.key) as 1 | 2 | 3);
-  else if (e.key.toLowerCase() === 'o') observer.toggle();
-  else if (e.key.toLowerCase() === 'r') kingdom.toggle();
-  else if (e.key.toLowerCase() === 't') toggleMode();
-  else if (e.key.toLowerCase() === 'p') {
-    e.preventDefault(); // senão o P vira letra na busca que acabou de ganhar o foco
-    people.toggle();
-  }
-  else return;
+  const action = shortcutAction(e, people.visible, !!t.closest('input, textarea, select'));
+  if (!action) return;
+  // espaço rolaria a página; P viraria letra na busca que acabou de ganhar o foco
+  if (action === 'pause' || action === 'people') e.preventDefault();
+  if (action === 'pause') togglePause();
+  else if (action.startsWith('speed')) setSpeed(Number(action.slice(5)) as 1 | 2 | 3);
+  else if (action === 'observer') observer.toggle();
+  else if (action === 'kingdom') kingdom.toggle();
+  else if (action === 'mode') toggleMode();
+  else if (action === 'people') people.toggle();
+  else if (action === 'closePeople') people.hide();
   topBar.refresh();
 });
 

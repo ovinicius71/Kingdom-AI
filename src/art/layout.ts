@@ -449,3 +449,15 @@ export function buildMapGrid(world: World, mode: BuildingMode): Grid {
   }
   return grid;
 }
+
+const gridCache = new WeakMap<World, { key: string; grid: Grid }>();
+
+/** Mesmo que buildMapGrid, mas reaproveita o grid enquanto nada visível muda (para quem consulta várias vezes). */
+export function cachedMapGrid(world: World, mode: BuildingMode): Grid {
+  const key = mode + '|' + visualSignature(world, mode);
+  const hit = gridCache.get(world);
+  if (hit && hit.key === key) return hit.grid;
+  const grid = buildMapGrid(world, mode);
+  gridCache.set(world, { key, grid });
+  return grid;
+}

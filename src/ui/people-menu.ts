@@ -1,4 +1,4 @@
-import { buildMapGrid, isHiddenIndoors, type BuildingMode } from '../art/layout';
+import { cachedMapGrid, isHiddenIndoors, type BuildingMode } from '../art/layout';
 import { CARGO_NAMES, cargosOf } from '../sim/economy/orders';
 import { locationAt } from '../sim/map';
 import type { Npc, NpcId, World } from '../sim/types';
@@ -18,15 +18,16 @@ const ROYAL_IDS = new Set(['irmao_rei', 'filha_rei']);
 /** Sem acento e em minúsculas, para a busca. */
 const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
-/** 0 = realeza e corte (cargo do reino), 1 = demais com mente, 2 = povo. */
+/** 0 = realeza, 1 = quem tem cargo do reino, 2 = demais com mente, 3 = povo. */
 function rank(world: World, n: Npc): number {
-  if (ROYAL_IDS.has(n.id) || cargosOf(world, n.id).length > 0) return 0;
-  return n.mind ? 1 : 2;
+  if (ROYAL_IDS.has(n.id)) return 0;
+  if (cargosOf(world, n.id).length > 0) return 1;
+  return n.mind ? 2 : 3;
 }
 
 /** Lista do menu Personagens: filtrada pela busca e ordenada com a corte primeiro. */
 export function peopleMenuView(world: World, mode: BuildingMode, opts: { busca: string; todos: boolean }): PersonRow[] {
-  const grid = mode === 'telhados' ? buildMapGrid(world, mode) : undefined;
+  const grid = mode === 'telhados' ? cachedMapGrid(world, mode) : undefined;
   const q = fold(opts.busca.trim());
   return Object.values(world.npcs)
     .filter((n) => n.alive && (opts.todos || n.mind))
@@ -124,9 +125,6 @@ export function mountPeopleMenu(el: HTMLElement, deps: PeopleMenuDeps): PeopleMe
   });
   search.addEventListener('input', render);
   todos.addEventListener('change', render);
-  el.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') menu.hide();
-  });
   setInterval(render, 500);
 
   const menu: PeopleMenu = {

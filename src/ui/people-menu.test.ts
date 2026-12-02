@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from 'vitest';
 import type { World } from '../sim/types';
 import { createWorld } from '../sim/world';
+import { cachedMapGrid } from '../art/layout';
 import { peopleMenuView } from './people-menu';
 
 let w: World;
@@ -49,4 +50,15 @@ test('busca ignora acento e maiúsculas, e procura no nome, no cargo e no lugar'
   expect(ids('praca')).toContain('padeira');
   expect(ids('soldado', true).length).toBeGreaterThan(0);
   expect(ids('   ')).toHaveLength(peopleMenuView(w, 'corte', { busca: '', todos: false }).length);
+});
+
+test('a realeza vem antes de todos, inclusive de quem tem cargo', () => {
+  const a = peopleMenuView(w, 'corte', { busca: '', todos: false });
+  expect(a.slice(0, 2).map((p) => p.id).sort()).toEqual(['filha_rei', 'irmao_rei']);
+});
+
+test('grid do mapa fica em cache enquanto nada visível muda', () => {
+  const g1 = cachedMapGrid(w, 'telhados');
+  expect(cachedMapGrid(w, 'telhados')).toBe(g1);
+  expect(cachedMapGrid(w, 'corte')).not.toBe(g1);
 });
