@@ -110,6 +110,11 @@ function pendingCosts(world: World): { gold: number; wood: number; food: number 
   return c;
 }
 
+/** Ouro do tesouro declarado que ainda não foi comprometido por ordens sem resposta. */
+export function freeDeclaredGold(world: World): number {
+  return world.economy.treasuryDeclared - pendingCosts(world).gold;
+}
+
 function decreeError(world: World, d: Decree): string | null {
   const eco = world.economy;
   const pend = pendingCosts(world);

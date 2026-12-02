@@ -6,7 +6,7 @@ import { witnessesOf } from '../sim/events';
 import type { Rng } from '../sim/rng';
 import { isCriticalHunger } from '../sim/routine';
 import type { Npc, NpcId, World } from '../sim/types';
-import { applyInvestigation, applyOrderDecision, describeDecree, reassignOrphanOrders } from '../sim/economy/orders';
+import { applyInvestigation, applyOrderDecision, describeDecree, isFree, reassignOrphanOrders } from '../sim/economy/orders';
 import type { Order } from '../sim/economy/types';
 import { addChatLine } from '../sim/audiences';
 import { gameMinutes } from '../sim/clock';
@@ -116,7 +116,7 @@ export class MindSystem {
     } finally {
       this.ordersInFlight.delete(order.id);
     }
-    if (order.status !== 'aguardando' || order.responsibleId !== npc.id || !npc.alive) return;
+    if (order.status !== 'aguardando' || order.responsibleId !== npc.id || !isFree(npc)) return;
     const d = decision ?? { pensamento: '(sem decisão da IA)', relato: 'Não encontrei nada, majestade.', verdade: false };
     applyInvestigation(this.world, order, d);
     this.log.addThought({
@@ -159,7 +159,7 @@ export class MindSystem {
       this.ordersInFlight.delete(order.id);
     }
     // a ordem pode ter sido reatribuída enquanto a IA pensava
-    if (order.status !== 'aguardando' || order.responsibleId !== npc.id || !npc.alive) return;
+    if (order.status !== 'aguardando' || order.responsibleId !== npc.id || !isFree(npc)) return;
     const d = decision ?? { modo: 'bem' as const, percentual: 0, relato: 'Feito, majestade.', pensamento: '(sem decisão da IA)' };
     applyOrderDecision(this.world, order, d);
     this.log.addThought({

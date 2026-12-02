@@ -123,6 +123,12 @@ export function audiencesView(world: World): { id: string; nome: string; motivo:
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+export const CONFIRM_MS = 5000;
+/** A confirmação de um ato perigoso só vale por alguns segundos. */
+export function isConfirmFresh(startedAt: number, now: number): boolean {
+  return now - startedAt <= CONFIRM_MS;
+}
+
 export type RoyalAction = 'nomear' | 'demitir' | 'prender' | 'soltar' | 'exilar' | 'executar' | 'dar_ouro' | 'investigar';
 
 export interface KingdomDeps {
@@ -140,6 +146,7 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
   let visible = false;
   let selected: NpcId | null = null;
   let confirming: RoyalAction | null = null;
+  let confirmingAt = 0;
   let pendingOrder: { npcId: NpcId; decree: Decree } | null = null;
   let subjectFeedback = '';
 
@@ -202,8 +209,9 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
 
   function doRoyal(acao: RoyalAction): void {
     if (!selected) return;
-    if (DANGEROUS.includes(acao) && confirming !== acao) {
+    if (DANGEROUS.includes(acao) && (confirming !== acao || !isConfirmFresh(confirmingAt, Date.now()))) {
       confirming = acao;
+      confirmingAt = Date.now();
       render();
       return;
     }
@@ -324,6 +332,7 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
 
   function render(): void {
     if (!visible) return;
+    if (confirming && !isConfirmFresh(confirmingAt, Date.now())) confirming = null;
     renderAudiences();
     renderSubject();
     const v = kingdomView(world);

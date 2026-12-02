@@ -145,6 +145,11 @@ export function progressTask(world: World, npc: Npc, simDtMs: number): void {
       task.remainingMs += def.durationMs;
       return;
     }
+    // condições (ex.: limite de audiências) podem ter mudado desde que a decisão foi validada
+    if (def.available && !def.available(world, npc)) {
+      npc.task = null;
+      return;
+    }
     def.execute(world, npc, task.action.params);
     // execute pode ter colocado a tarefa em espera (ex.: conversar_com)
     if (npc.task === task && task.phase === 'performing') npc.task = null;

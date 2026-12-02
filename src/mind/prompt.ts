@@ -1,5 +1,6 @@
 import type { ChatMessage } from '../ai/types';
 import { ACTIONS } from '../sim/actions/catalog';
+import { PRISONER_ACTIONS } from '../sim/actions/execute';
 import { CARGO_NAMES, cargosOf } from '../sim/economy/orders';
 import { formatGameMinutes, formatGameTime, gameMinutes } from '../sim/clock';
 import { distance, locationAt, VISION_RADIUS } from '../sim/map';
@@ -87,6 +88,7 @@ export function buildThinkMessages(world: World, npc: Npc): ChatMessage[] {
 
   const actions = Object.values(ACTIONS)
     .filter((d) => !d.available || d.available(world, npc))
+    .filter((d) => npc.status !== 'preso' || PRISONER_ACTIONS.includes(d.tipo))
     .map((d) => `- ${d.tipo}(${d.params.map((p) => p.name).join(', ')}): ${d.descricao}`);
   const locais = Object.values(world.map.locations)
     .filter((l) => l.kind !== 'casa' || l.id === npc.home)

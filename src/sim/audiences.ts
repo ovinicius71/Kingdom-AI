@@ -22,6 +22,7 @@ export function canRequestAudience(world: World, npc: Npc): boolean {
 }
 
 export function requestAudience(world: World, npc: Npc, motivo: string): void {
+  if (!canRequestAudience(world, npc)) return;
   const now = gameMinutes(world.clock);
   world.audiences.push({ id: `a${world.nextId++}`, npcId: npc.id, motivo: motivo.slice(0, 200), atMin: now, status: 'pendente' });
   if (world.audiences.length > 100) world.audiences.splice(0, world.audiences.length - 100);

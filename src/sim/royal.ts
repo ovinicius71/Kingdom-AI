@@ -1,5 +1,5 @@
 import { gameMinutes } from './clock';
-import { CARGO_NAMES, cargosOf, isFree } from './economy/orders';
+import { CARGO_NAMES, cargosOf, freeDeclaredGold, isFree, reassignOrphanOrders } from './economy/orders';
 import { spend } from './economy/treasury';
 import type { Cargo } from './economy/types';
 import { emitEvent, witnessesOf } from './events';
@@ -53,7 +53,13 @@ function everyoneFears(world: World, target: Npc, medo: number): void {
 }
 
 function removeFromCargos(world: World, id: NpcId): void {
-  for (const c of cargosOf(world, id)) world.economy.cargos[c] = null;
+  for (const c of cargosOf(world, id)) setCargo(world, c, null);
+}
+
+/** Muda o ocupante do cargo. Um tesoureiro novo não herda o desvio de impostos do anterior. */
+function setCargo(world: World, cargo: Cargo, id: NpcId | null): void {
+  if (cargo === 'tesoureiro' && world.economy.cargos.tesoureiro !== id) world.economy.taxSkimPct = 0;
+  world.economy.cargos[cargo] = id;
 }
 
 function loseCargo(world: World, npc: Npc, cargo: Cargo): void {
@@ -68,7 +74,7 @@ export function appoint(world: World, npcId: NpcId, cargo: Cargo): RoyalResult {
   if (c[cargo] === npcId) return fail(`${n.name} já é ${CARGO_NAMES[cargo]}.`);
   const prev = c[cargo] ? world.npcs[c[cargo]!] : undefined;
   if (prev?.alive) loseCargo(world, prev, cargo);
-  c[cargo] = npcId;
+  setCargo(world, cargo, npcId);
   remember(world, n, `O rei me nomeou ${CARGO_NAMES[cargo]}`, 7);
   adjustRelation(n, 'rei', { afinidade: 10 });
   proclaim(world, 'nomeacao', `O rei nomeou ${n.name} como ${CARGO_NAMES[cargo]}`, 6, n.id);
@@ -79,7 +85,7 @@ export function dismiss(world: World, cargo: Cargo): RoyalResult {
   const c = world.economy.cargos;
   const holder = c[cargo] ? world.npcs[c[cargo]!] : undefined;
   if (!holder) return fail(`O cargo de ${CARGO_NAMES[cargo]} já está vago.`);
-  c[cargo] = null;
+  setCargo(world, cargo, null);
   if (holder.alive) loseCargo(world, holder, cargo);
   proclaim(world, 'demissao', `O rei tirou ${holder.name} do cargo de ${CARGO_NAMES[cargo]}`, 6, holder.id);
   return OK;
@@ -94,6 +100,7 @@ export function imprison(world: World, npcId: NpcId): RoyalResult {
   if (n.mind) n.mind.plan = [];
   adjustRelation(n, 'rei', { afinidade: -30, medo: 20 });
   friendsResent(world, n, 10);
+  reassignOrphanOrders(world);
   proclaim(world, 'prisao', `O rei mandou prender ${n.name}`, 8, n.id);
   return OK;
 }
@@ -114,6 +121,7 @@ function removeFromKingdom(world: World, n: Npc, status: 'exilado' | 'executado'
   n.task = null;
   if (n.mind) n.mind.plan = [];
   removeFromCargos(world, n.id);
+  reassignOrphanOrders(world);
 }
 
 export function exile(world: World, npcId: NpcId): RoyalResult {
@@ -141,7 +149,7 @@ export function giveGold(world: World, npcId: NpcId, valor: number): RoyalResult
   if (!n?.alive) return fail('Essa pessoa não está no reino.');
   const v = Math.floor(valor);
   if (!Number.isFinite(v) || v <= 0) return fail('Informe um valor maior que zero.');
-  if (world.economy.treasuryDeclared < v) return fail(`O tesouro não tem ${v} de ouro.`);
+  if (freeDeclaredGold(world) < v) return fail(`O tesouro não tem ${v} de ouro livre (contando as ordens ainda não cumpridas).`);
   if (!spend(world, `Presente do rei a ${n.name}`, v, v)) return fail('O tesouro não tem ouro suficiente.');
   n.purse += v;
   adjustRelation(n, 'rei', { afinidade: Math.min(15, v / 5) });

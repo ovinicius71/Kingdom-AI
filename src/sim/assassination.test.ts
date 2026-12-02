@@ -39,6 +39,8 @@ test('execução mata o alvo, testemunha próxima vê, corpo é encontrado depoi
   const a = w.npcs.aldric;
   const b = w.npcs.chanceler;
   const witness = w.npcs.padeira;
+  Object.assign(a.traits, { coragem: 60, honestidade: 20 });
+  a.relations.chanceler.afinidade = -60; // motivo para matar (checado também na hora de agir)
   a.pos = { x: 30, y: 30 };
   b.pos = { x: 31, y: 30 };
   witness.pos = { x: 32, y: 30 };
