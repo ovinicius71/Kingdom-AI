@@ -247,8 +247,8 @@ O estado completo (mundo, NPCs, memórias, relações, logs do observador) é sa
 
 Depois de jogar a parte 1, o autor mudou algumas decisões. Estas valem por cima do que está escrito antes:
 
-- **Modo só nuvem** (): tudo, inclusive a rotina, vai para a OpenRouter, sem Ollama. O modo local + nuvem continua existindo (). A capacidade adaptativa passa a olhar também a fila da nuvem.
-- **Provedor mais barato:** toda chamada à OpenRouter pede .
+- **Modo só nuvem** (`VITE_AI_MODE=cloud`): tudo, inclusive a rotina, vai para a OpenRouter, sem Ollama. O modo local + nuvem continua existindo (`real`). A capacidade adaptativa passa a olhar também a fila da nuvem.
+- **Provedor mais barato:** toda chamada à OpenRouter pede `provider: { sort: "price", require_parameters: true }`.
 - **Sistema de vez:** no máximo **4 NPCs com mente agem ao mesmo tempo**. Só eles pensam e escolhem ações sociais; a vez passa adiante quando o NPC termina o plano (ou após 90 s), para quem espera há mais tempo. Os demais ficam na rotina sem chamar a IA. Reações a eventos importantes furam a fila e não ocupam vaga. Quem tem a vez ganha um anel dourado no mapa.
 - **Conversas só com motivo:** o prompt pede motivo concreto; depois de uma conversa, os dois participantes ficam 3 min (sim, em 1x) sem puxar outra.
 - **Parte 2: economia de gestão (opção B)**, e não de pano de fundo: produção, estoques e construções com efeito. O rei continua agindo só por meio das pessoas (decretos, ordens, poderes). Detalhes no design da parte 2.
