@@ -8,7 +8,13 @@ import { isCriticalHunger } from '../sim/routine';
 import type { Npc, NpcId, World } from '../sim/types';
 import { applyInvestigation, applyOrderDecision, describeDecree, reassignOrphanOrders } from '../sim/economy/orders';
 import type { Order } from '../sim/economy/types';
+import { addChatLine } from '../sim/audiences';
+import { gameMinutes } from '../sim/clock';
+import type { Decree } from '../sim/economy/types';
+import { addMemory } from '../sim/memory';
+import { adjustRelation } from '../sim/relations';
 import { ConversationSystem } from './conversation';
+import { buildKingChatMessages, MAX_FALA, parseKingChat, type KingChatReply } from './king-chat';
 import { buildInvestigationMessages, buildOrderMessages, parseInvestigation, parseOrderDecision, type ParsedOrderDecision } from './order-decision';
 import { parseDecision, type Decision } from './parse';
 import { buildThinkMessages } from './prompt';
@@ -38,6 +44,7 @@ export class MindSystem {
   /** NPCs com a vez → quando a receberam (activeMs). */
   private turns = new Map<NpcId, number>();
   private ordersInFlight = new Set<string>();
+  private chatPending = new Set<NpcId>();
   private conversations: ConversationSystem;
   private summaries: SummarySystem;
 
@@ -161,6 +168,68 @@ export class MindSystem {
       kind: 'ordem',
       pensamento: d.pensamento,
       intencao: `Ordem: ${describeDecree(order.decree)} → ${d.modo}${d.modo === 'desviar' ? ` (${d.percentual}%)` : ''}`,
+      acoes: [],
+      dropped: [],
+      provider,
+      model,
+    });
+  }
+
+  isAwaitingReply(npcId: NpcId): boolean {
+    return this.chatPending.has(npcId);
+  }
+
+  /** O rei fala com um súdito. Funciona com o jogo pausado; uma mensagem por vez por NPC. */
+  async sendKingMessage(npcId: NpcId, text: string): Promise<{ ok: true; ordem: Decree | null } | { ok: false; error: string }> {
+    const npc = this.world.npcs[npcId];
+    if (!npc?.mind || !npc.alive) return { ok: false, error: 'Essa pessoa não pode conversar com o rei.' };
+    if (this.chatPending.has(npcId)) return { ok: false, error: 'Espere a resposta antes de falar de novo.' };
+    const t = text.trim().slice(0, MAX_FALA);
+    if (!t) return { ok: false, error: 'Escreva alguma coisa.' };
+    addChatLine(this.world, npcId, 'rei', t);
+    this.chatPending.add(npcId);
+    const timeLabel = () => formatGameTime(this.world.clock);
+    const base = { kind: 'king_chat', priority: 1, npcId } as const;
+    try {
+      const messages = buildKingChatMessages(this.world, npc, t);
+      let res = await this.gateway.request({ ...base, messages });
+      let parsed = parseKingChat(res.text, this.world);
+      if (!parsed.ok && npc.alive) {
+        res = await this.gateway.request({
+          ...base,
+          messages: [...messages, { role: 'assistant', content: res.text }, { role: 'user', content: `Sua resposta foi inválida: ${parsed.error}. Responda apenas com o JSON no formato pedido.` }],
+        });
+        parsed = parseKingChat(res.text, this.world);
+      }
+      if (!npc.alive) return { ok: false, error: `${npc.name} não pode mais responder.` };
+      if (!parsed.ok) {
+        addChatLine(this.world, npcId, 'npc', '(sem resposta)');
+        this.log.addError({ timeLabel: timeLabel(), npcId, message: `Resposta do chat inválida: ${parsed.error}` });
+        return { ok: false, error: 'Sem resposta.' };
+      }
+      this.applyChatReply(npc, t, parsed.reply, res.provider, res.model);
+      return { ok: true, ordem: parsed.reply.ordem };
+    } catch (e) {
+      if (npc.alive) addChatLine(this.world, npcId, 'npc', '(sem resposta)');
+      this.log.addError({ timeLabel: timeLabel(), npcId, message: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
+      return { ok: false, error: 'Sem resposta.' };
+    } finally {
+      this.chatPending.delete(npcId);
+    }
+  }
+
+  private applyChatReply(npc: Npc, kingText: string, r: KingChatReply, provider: Parameters<ObserverLog['addThought']>[0]['provider'], model: string): void {
+    const now = gameMinutes(this.world.clock);
+    addChatLine(this.world, npc.id, 'npc', r.fala);
+    addMemory(this.world, npc, { timeMin: now, text: r.memoria || `O rei me disse: "${kingText.slice(0, 120)}"`, importance: 5, source: 'vivido' });
+    if (r.promessa) addMemory(this.world, npc, { timeMin: now, text: `Prometi ao rei: ${r.promessa}`, importance: 7, source: 'vivido' });
+    adjustRelation(npc, 'rei', { afinidade: r.afinidade });
+    this.log.addThought({
+      timeLabel: formatGameTime(this.world.clock),
+      npcId: npc.id,
+      kind: 'chat',
+      pensamento: r.pensamento,
+      intencao: `Respondeu ao rei: "${r.fala}"`,
       acoes: [],
       dropped: [],
       provider,

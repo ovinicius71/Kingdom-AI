@@ -13,7 +13,7 @@ export interface ThoughtLog {
   provider: ProviderId;
   model: string;
   /** 'ordem' quando é a decisão sobre uma ordem do rei. */
-  kind?: 'ordem';
+  kind?: 'ordem' | 'chat';
 }
 
 export interface ConversationLog {

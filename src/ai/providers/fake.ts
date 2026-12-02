@@ -18,6 +18,11 @@ export function defaultFakeResponder(messages: ChatMessage[]): string {
       resumo: '(falso) Uma conversa amigável.',
     });
   }
+  if (system.includes('MODO: chat')) {
+    const last = messages.filter((m) => m.role === 'user').at(-1)?.content.split('## O rei diz agora').at(-1) ?? '';
+    const ordem = /comprar comida/i.test(last) ? { tipo: 'comprar_comida', verba: 100 } : null;
+    return JSON.stringify({ fala: ordem ? '(falso) Vou providenciar a compra, majestade.' : '(falso) Como quiser, majestade.', pensamento: '(falso) O que será que ele quer?', memoria: '(falso) Conversei com o rei.', afinidade_rei: 1, promessa: null, ordem });
+  }
   if (system.includes('MODO: investigacao')) {
     const verdade = Math.random() < 0.6;
     return JSON.stringify({ pensamento: '(falso) Vejamos o que convém contar.', relato_ao_rei: verdade ? '(falso) Contei tudo o que descobri.' : '(falso) Nada de suspeito, majestade.', contou_a_verdade: verdade });
