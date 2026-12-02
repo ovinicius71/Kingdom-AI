@@ -162,3 +162,25 @@ test('pollHealth atualiza o estado', async () => {
   await gw.pollHealth();
   expect(gw.health().localUp).toBe(true);
 });
+
+test('nuvem com chave inválida ou sem crédito (401/402/403) fica fora do ar', async () => {
+  for (const status of [401, 402, 403]) {
+    const cloud = new Manual('cloud');
+    const gw = new AiGateway({ cloud }, cfg());
+    const p = gw.request(req('x', { kind: 'order' }));
+    await flush();
+    cloud.calls[0].reject(new ProviderError('nope', status));
+    await expect(p).rejects.toThrow();
+    expect(gw.health().cloudUp).toBe(false);
+  }
+});
+
+test('modelo local inexistente (404) marca o local fora do ar', async () => {
+  const local = new Manual('local');
+  const gw = new AiGateway({ local }, cfg());
+  const p = gw.request(req('x'));
+  await flush();
+  local.calls[0].reject(new ProviderError('model not found', 404));
+  await expect(p).rejects.toThrow();
+  expect(gw.health().localUp).toBe(false);
+});

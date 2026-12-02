@@ -26,10 +26,14 @@ export class OllamaProvider implements LlmProvider {
     };
   }
 
+  /** Ollama de pé e com o modelo baixado. */
   async healthCheck(): Promise<boolean> {
     try {
       const res = await fetch(`${this.baseUrl}/api/tags`);
-      return res.ok;
+      if (!res.ok) return false;
+      const data = await res.json();
+      const want = this.defaultModel.includes(':') ? this.defaultModel : `${this.defaultModel}:latest`;
+      return Array.isArray(data?.models) && data.models.some((m: { name?: string }) => m?.name === want || m?.name === this.defaultModel);
     } catch {
       return false;
     }

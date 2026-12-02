@@ -168,3 +168,24 @@ test('prompt do resumo inclui o resumo anterior e o lote', () => {
   expect(msgs[1].content).toContain('RESUMO_VELHO');
   expect(msgs[1].content).toContain('LEMBRANCA');
 });
+
+test('resumo que falha não é reenviado a cada quadro (espera 60 s de jogo)', async () => {
+  const n = w.npcs.chanceler;
+  n.memories = [];
+  for (let i = 0; i < 45; i++) addMemory(w, n, { timeMin: i, text: `m${i}`, importance: 3, source: 'visto' });
+  let calls = 0;
+  const failing = new FakeProvider(() => {
+    calls++;
+    return '{"summary":"formato errado"}';
+  }, 0);
+  const ss = new SummarySystem(w, new AiGateway({ fake: failing }, { ...DEFAULT_GATEWAY, mode: 'fake', budgetUsd: 1 }), log);
+  for (let i = 0; i < 10; i++) {
+    ss.update();
+    await flush();
+  }
+  expect(calls).toBe(1);
+  w.clock.simMs += 60_001;
+  ss.update();
+  await flush();
+  expect(calls).toBe(2);
+});

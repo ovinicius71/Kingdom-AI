@@ -71,7 +71,7 @@ test('ollama fora do ar: healthCheck false', async () => {
 });
 
 test('ollama de pé: healthCheck usa /api/tags', async () => {
-  const f = mockFetch({ models: [] });
+  const f = mockFetch({ models: [{ name: 'm' }] });
   expect(await new OllamaProvider('/api/ollama', 'm').healthCheck()).toBe(true);
   expect(f.lastUrl).toBe('/api/ollama/api/tags');
 });
@@ -102,4 +102,13 @@ test('fake provider respeita o abort', async () => {
 test('config: padrões', () => {
   expect(readAiConfig({})).toEqual({ mode: 'fake', localModel: 'qwen3:8b', cloudModel: '', cloudPriceIn: 0.3, cloudPriceOut: 1, budgetUsd: 0.5 });
   expect(readAiConfig({ VITE_AI_MODE: 'real', VITE_BUDGET_USD: '2' })).toMatchObject({ mode: 'real', budgetUsd: 2 });
+});
+
+test('ollama: healthCheck false quando o modelo não foi baixado', async () => {
+  mockFetch({ models: [{ name: 'llama3.1:8b' }] });
+  expect(await new OllamaProvider('/api/ollama', 'qwen3:8b').healthCheck()).toBe(false);
+  mockFetch({ models: [{ name: 'qwen3:8b' }] });
+  expect(await new OllamaProvider('/api/ollama', 'qwen3:8b').healthCheck()).toBe(true);
+  mockFetch({ models: [{ name: 'qwen3:latest' }] });
+  expect(await new OllamaProvider('/api/ollama', 'qwen3').healthCheck()).toBe(true);
 });

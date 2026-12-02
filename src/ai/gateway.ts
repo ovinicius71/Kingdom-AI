@@ -160,7 +160,7 @@ export class AiGateway {
       })
       .catch((e: unknown) => {
         const err = timedOut ? new TimeoutError(`sem resposta em ${this.cfg.timeoutMs} ms`) : e;
-        if (item.provider === 'local' && !timedOut && isDownError(e)) this.setHealth('local', false);
+        if (!timedOut && isDownError(item.provider, e)) this.setHealth(item.provider, false);
         this.log(item.req, item.provider, model, this.now() - t0, undefined, err);
         item.reject(err);
       })
@@ -189,8 +189,13 @@ export class AiGateway {
   }
 }
 
-/** Erro de rede (fetch rejeitado) ou 5xx: o provedor está fora do ar. */
-function isDownError(e: unknown): boolean {
-  if (e instanceof ProviderError) return (e.status ?? 0) >= 500;
-  return e instanceof TypeError;
+/**
+ * O provedor deve ser marcado fora do ar (até o próximo pollHealth)?
+ * Local: erro de rede, 5xx ou 404 (modelo não baixado). Nuvem: 401/402/403 (chave inválida ou sem crédito).
+ */
+function isDownError(provider: ProviderId, e: unknown): boolean {
+  const status = e instanceof ProviderError ? (e.status ?? 0) : null;
+  if (provider === 'local') return status === null ? e instanceof TypeError : status >= 500 || status === 404;
+  if (provider === 'cloud') return status === 401 || status === 402 || status === 403;
+  return false;
 }

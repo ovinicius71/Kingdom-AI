@@ -26,10 +26,14 @@ export function buildSummaryMessages(npc: Npc, batch: MemoryEntry[]): ChatMessag
   ];
 }
 
+/** Depois de uma falha, espera este tempo de jogo antes de tentar resumir o mesmo NPC de novo. */
+export const SUMMARY_RETRY_SIM_MS = 60_000;
+
 const SummarySchema = z.object({ resumo: z.string().min(1) });
 
 export class SummarySystem {
   private inFlight = new Set<NpcId>();
+  private retryAt = new Map<NpcId, number>();
 
   constructor(
     private world: World,
@@ -40,6 +44,7 @@ export class SummarySystem {
   update(): void {
     for (const npc of Object.values(this.world.npcs)) {
       if (!npc.alive || this.inFlight.has(npc.id) || !needsSummary(npc)) continue;
+      if ((this.retryAt.get(npc.id) ?? -Infinity) > this.world.clock.simMs) continue;
       const batch = pickForSummary(npc);
       if (!batch.length) continue;
       this.inFlight.add(npc.id);
@@ -55,7 +60,9 @@ export class SummarySystem {
       if (npc.mind) npc.mind.summary = parsed.data.resumo;
       const ids = new Set(batch.map((m) => m.id));
       npc.memories = npc.memories.filter((m) => !ids.has(m.id));
+      this.retryAt.delete(npc.id);
     } catch (e) {
+      this.retryAt.set(npc.id, this.world.clock.simMs + SUMMARY_RETRY_SIM_MS);
       this.log.addError({ timeLabel: formatGameTime(this.world.clock), npcId: npc.id, message: `Resumo de memória falhou: ${e instanceof Error ? e.message : String(e)}` });
     } finally {
       this.inFlight.delete(npc.id);
