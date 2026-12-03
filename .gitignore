@@ -3,3 +3,6 @@ dist
 .env.local
 .superpowers/
 prints/
+
+# grafo local do graphify
+graphify-out/
