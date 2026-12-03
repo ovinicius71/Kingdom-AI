@@ -2,6 +2,7 @@ import { gameMinutes } from '../clock';
 import { emitEvent } from '../events';
 import { handleScheduledPlot } from '../regicide/plots';
 import { hourlyPresence } from '../regicide/presence';
+import { hourlyAffairs } from '../family/jealousy';
 import { hourlyRegicide } from '../regicide/unrest';
 import type { World } from '../types';
 import { hourlyAudiences } from '../audiences';
@@ -84,6 +85,7 @@ function runHour(world: World, hour: number): void {
   hourlySatisfaction(world);
   hourlyRegicide(world);
   hourlyPresence(world);
+  hourlyAffairs(world);
   if (h === 6) {
     rollHarshWinter(world);
     dailyStock(world);

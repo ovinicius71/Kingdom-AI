@@ -12,6 +12,7 @@ import { conspiracyOf } from '../regicide/plots';
 import { onDuty } from '../regicide/guard';
 import { onLeaveKingdom, coupleOf, partnerId, separate, spouseOf } from '../family/couples';
 import { canRomance } from '../family/people';
+import { courtingSeen } from '../family/jealousy';
 import { canAskAffair, canAskDating, canAskMarriage } from '../family/romance';
 import { isNight } from '../routine';
 import type { Npc, NpcId, PendingConversation, Vec2, Visibility, World } from '../types';
@@ -191,6 +192,7 @@ const socialDefs: ActionDef[] = [
     if (getRelation(t, a.id).afinidade >= 20) adjustRelation(t, a.id, { romance: 10, afinidade: 5 });
     else adjustRelation(t, a.id, { afinidade: -5 });
     adjustRelation(a, t.id, { romance: 5 }); // quem corteja se envolve mais
+    courtingSeen(_w, a, t);
   }),
   social('fazer_as_pazes', 'tentar fazer as pazes com alguém', 'fez as pazes com', 'publico', 3, (_w, a, t) => {
     adjustRelation(t, a.id, { afinidade: getRelation(t, a.id).confianca >= 20 ? 8 : 3 });
