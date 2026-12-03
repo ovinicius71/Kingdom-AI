@@ -49,5 +49,5 @@ test('a crônica conta as tentativas e diz quem herda', () => {
   const c = chronicle(w);
   expect(c.tentativas).toHaveLength(2);
   expect(c.tentativas[0].texto).toContain(w.npcs.ferreiro.name);
-  expect(c.herdeiro).toBe(w.npcs.irmao_rei.name);
+  expect(c.herdeiro).toBe(w.npcs.filha_rei.name);
 });

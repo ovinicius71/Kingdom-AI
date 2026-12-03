@@ -99,8 +99,8 @@ test('com o rei morto, quem ia até ele para, e a escolta acaba', () => {
   expect(chooseRoutineTask(w, guarda).tipo).not.toBe('escoltar');
 });
 
-test('herdeiro: o irmão do rei, depois a filha', () => {
-  expect(heirOf(w)).toBe(w.npcs.irmao_rei.name);
-  w.npcs.irmao_rei.alive = false;
+test('herdeiro: a filha do rei, depois o irmão (ordem da 3B)', () => {
   expect(heirOf(w)).toBe(w.npcs.filha_rei.name);
+  w.npcs.filha_rei.alive = false;
+  expect(heirOf(w)).toBe(w.npcs.irmao_rei.name);
 });

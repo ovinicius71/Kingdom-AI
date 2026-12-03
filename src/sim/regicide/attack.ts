@@ -54,12 +54,26 @@ export function killKing(world: World, byId: NpcId, how: string): void {
 }
 
 /** Quem herda o trono se o rei morre: o irmão, depois a filha. */
-export function heirOf(world: World): string {
-  for (const id of ['irmao_rei', 'filha_rei']) {
-    const n = world.npcs[id];
-    if (n && isFree(n)) return n.name;
+/** Filhos oficiais de alguém, do mais velho ao mais novo. */
+const filhosPorIdade = (world: World, id: NpcId) =>
+  Object.values(world.npcs)
+    .filter((n) => n.maeId === id || n.paiId === id)
+    .sort((a, b) => (a.nasceuMin ?? 0) - (b.nasceuMin ?? 0));
+
+/** Linha de sucessão (vivos e livres): princesa → filhos dela → príncipe → filhos dele. */
+export function successionLine(world: World): Npc[] {
+  const line: Npc[] = [];
+  for (const id of ['filha_rei', 'irmao_rei']) {
+    const r = world.npcs[id];
+    if (r) line.push(r, ...filhosPorIdade(world, id));
   }
-  return 'ninguém';
+  return line.filter((n) => isFree(n));
+}
+
+/** Quem herda o trono se o rei morre. */
+export function heirOf(world: World): string {
+  const h = successionLine(world)[0];
+  return h ? (h.role === 'criança' ? `${h.name} (criança)` : h.name) : 'ninguém';
 }
 
 /** Morre na luta: sai dos cargos e da escala. */
