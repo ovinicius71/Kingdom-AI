@@ -6,6 +6,9 @@ import { emitEvent } from '../events';
 import { adjustRelation, getRelation } from '../relations';
 import { withRng } from '../rng';
 import { hasRegicideMotive, resolveAttack } from '../regicide/attack';
+import { hasCastleAccess, tryCoup, tryPoison } from '../regicide/coup';
+import { kingInCastle } from '../regicide/king';
+import { conspiracyOf } from '../regicide/plots';
 import { onDuty } from '../regicide/guard';
 import { isNight } from '../routine';
 import type { Npc, NpcId, PendingConversation, Vec2, Visibility, World } from '../types';
@@ -297,4 +300,35 @@ const atacarRei: ActionDef = {
   },
 };
 
-export const ACTIONS: Record<string, ActionDef> = Object.fromEntries([...routineDefs, ...socialDefs, assassinar, pedirAudiencia, atacarRei].map((d) => [d.tipo, d]));
+const envenenarRei: ActionDef = {
+  tipo: 'envenenar_rei',
+  descricao: 'pôr veneno na comida do rei (só no castelo; se falhar, ninguém sabe que foi você)',
+  params: [],
+  durationMs: 3000,
+  routine: false,
+  destination: (w) => toLocation(w, { local: 'sala_do_trono' }),
+  available: (w, a) =>
+    w.king.alive && !w.king.deposedBy && kingInCastle(w) && hasCastleAccess(w, a) && hasRegicideMotive(w, a) && !w.king.poisonAttempts.includes(a.id),
+  execute: (w, a) => {
+    tryPoison(w, a);
+  },
+};
+
+const tentarGolpe: ActionDef = {
+  tipo: 'tentar_golpe',
+  descricao: 'liderar sua conspiração para tomar o trono (vai até o rei; se a guarda for mais forte, todos por perto vão presos)',
+  params: [],
+  durationMs: 2000,
+  routine: false,
+  destination: () => ({ kind: 'rei' }),
+  targetsKing: true,
+  available: (w, a) => {
+    const c = conspiracyOf(w, a.id);
+    return w.king.alive && !w.king.deposedBy && c?.liderId === a.id && c.membros.some((id) => w.npcs[id]?.alive);
+  },
+  execute: (w, a) => {
+    tryCoup(w, a);
+  },
+};
+
+export const ACTIONS: Record<string, ActionDef> = Object.fromEntries([...routineDefs, ...socialDefs, assassinar, pedirAudiencia, atacarRei, envenenarRei, tentarGolpe].map((d) => [d.tipo, d]));

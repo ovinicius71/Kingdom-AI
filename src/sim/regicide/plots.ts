@@ -4,6 +4,7 @@ import type { ScheduledEvent } from '../economy/types';
 import { emitEvent } from '../events';
 import { addMemory } from '../memory';
 import type { Contract, Conspiracy, Npc, NpcId, PendingConversation, World } from '../types';
+import { kingInCastle } from './king';
 
 export type PropostaResposta = 'aceitou' | 'recusou' | 'fingiu_aceitar';
 
@@ -98,8 +99,12 @@ export function applyProposal(world: World, conv: PendingConversation, resposta:
 
 /** Agendamentos do contrato quando a hora chega; devolve true se tratou o agendamento. */
 export function handleScheduledPlot(world: World, s: ScheduledEvent): boolean {
-  if (s.kind !== 'ataque_contratado') return false;
+  if (s.kind === 'encontrado_morto') return false;
   const n = world.npcs[s.npcId];
-  if (n?.alive && n.status === 'livre' && world.king.alive && !world.king.deposedBy) startTask(world, n, { tipo: 'atacar_rei', params: {} }, false);
+  if (!n?.alive || n.status !== 'livre' || !world.king.alive || world.king.deposedBy) return true;
+  if (s.kind === 'ataque_contratado') startTask(world, n, { tipo: 'atacar_rei', params: {} }, false);
+  // veneno: só com o rei no castelo; senão tenta de novo no dia seguinte
+  else if (kingInCastle(world)) startTask(world, n, { tipo: 'envenenar_rei', params: {} }, false);
+  else world.economy.scheduled.push({ ...s, atMin: s.atMin + 1440 });
   return true;
 }
