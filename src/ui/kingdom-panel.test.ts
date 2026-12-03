@@ -1,3 +1,4 @@
+import { GAME_MS_PER_HOUR } from '../sim/clock';
 import { beforeEach, expect, test } from 'vitest';
 import { applyOrderDecision, issueDecree } from '../sim/economy/orders';
 import type { Order } from '../sim/economy/types';
@@ -72,7 +73,7 @@ test('verdade (observador): tesouro real x declarado, diferença no livro-caixa 
 
 test('singular: ~1 dia e inverno em 1 dia', () => {
   w.economy.food = 60;
-  w.clock.simMs = 8 * 24 * 20_000;
+  w.clock.simMs = 8 * 24 * GAME_MS_PER_HOUR;
   const v = kingdomView(w);
   expect(v.comida).toBe('60 (−52/dia, ~1 dia)');
   expect(v.invernoEm).toBe('Inverno em 1 dia');

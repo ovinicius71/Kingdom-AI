@@ -30,3 +30,12 @@ test('sem planejamento, o primeiro inverno aperta', () => {
   expect(w.economy.food < 52 * 3 || deaths > 0 || w.economy.stage !== 'calmo').toBe(true);
   expect(Date.now() - t0).toBeLessThan(20_000);
 }, 30_000);
+
+test('com o ritmo de jogo calibrado, ninguém morre de fome antes do inverno (várias sementes)', () => {
+  for (const seed of [7, 21, 3]) {
+    const w = createWorld(seed);
+    runUntilDay(w, 9); // dia 9 = primeiro dia de inverno
+    expect(w.events.filter((e) => e.kind === 'morte_fome').length, `semente ${seed}`).toBe(0);
+    expect(w.economy.farm.lastHarvestCrop, `semente ${seed}`).not.toBeNull();
+  }
+}, 60_000);

@@ -1,7 +1,7 @@
 import type { ClockState } from './types';
 
-/** 20 s reais em 1x = 1 hora de jogo. */
-export const GAME_MS_PER_HOUR = 20_000;
+/** 30 s reais em 1x = 1 hora de jogo (dia de 12 min), calibrado para o passo de 1,5 tile/s. */
+export const GAME_MS_PER_HOUR = 30_000;
 export const START_HOUR = 6;
 
 /** Avança o relógio e devolve o tempo de simulação aplicado (0 se pausado). */

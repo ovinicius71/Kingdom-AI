@@ -36,6 +36,15 @@ export function recentlyFailedMeal(world: World, npc: Npc): boolean {
   return npc.lastFailedMealMin !== undefined && gameMinutes(world.clock) - npc.lastFailedMealMin < FAILED_MEAL_RETRY_MIN;
 }
 
+/** Fome a partir da qual a pessoa toma café da manhã em casa antes de sair (6h–8h). */
+export const BREAKFAST_HUNGER = 30;
+/** Hora em que sai de casa para chegar ao trabalho às 8h. */
+export const LEAVE_FOR_WORK_HOUR = 7;
+
+/**
+ * Rotina do dia: café em casa (6h–8h), sai às 7h para o trabalho (expediente 8h–17h),
+ * lazer na praça ou taverna à tarde e dorme das 22h às 6h. Fome alta passa na frente.
+ */
 export function chooseRoutineTask(world: World, npc: Npc): PlannedAction {
   if (npc.status === 'preso') {
     return npc.needs.fome >= 60 && !recentlyFailedMeal(world, npc) ? { tipo: 'comer', params: { local: 'prisao' } } : { tipo: 'ir_a', params: { local: 'prisao' } };
@@ -43,7 +52,8 @@ export function chooseRoutineTask(world: World, npc: Npc): PlannedAction {
   const h = hourOfDay(world.clock);
   if (npc.needs.fome >= 60 && !recentlyFailedMeal(world, npc)) return { tipo: 'comer', params: { local: npc.purse >= 1 ? 'mercado' : npc.home } };
   if (isNight(h) || npc.needs.energia <= 15) return { tipo: 'descansar', params: { local: npc.home } };
+  if (h >= 6 && h < 8 && npc.needs.fome >= BREAKFAST_HUNGER && !recentlyFailedMeal(world, npc)) return { tipo: 'comer', params: { local: npc.home } };
   const protesting = !npc.mind && npc.satisfacao < 25 && (world.economy.stage === 'protesto' || world.economy.stage === 'revolta');
-  if (h >= 8 && h < 17) return protesting ? { tipo: 'ir_a', params: { local: 'praca' } } : { tipo: 'trabalhar', params: { local: npc.workplace } };
+  if (h >= LEAVE_FOR_WORK_HOUR && h < 17) return protesting ? { tipo: 'ir_a', params: { local: 'praca' } } : { tipo: 'trabalhar', params: { local: npc.workplace } };
   return { tipo: 'ir_a', params: { local: withRng(world, (r) => r.pick(['praca', 'taverna'])) } };
 }

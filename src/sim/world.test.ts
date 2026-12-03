@@ -39,7 +39,7 @@ test('com fome vai comer', () => {
 
 test('às 9h vai trabalhar', () => {
   const w = createWorld(1);
-  w.clock.simMs = 3 * 20_000;
+  w.clock.simMs = 3 * GAME_MS_PER_HOUR;
   const n = w.npcs.ferreiro;
   n.needs.fome = 0;
   n.task = null;
@@ -49,7 +49,7 @@ test('às 9h vai trabalhar', () => {
 
 test('às 23h vai descansar', () => {
   const w = createWorld(1);
-  w.clock.simMs = 17 * 20_000;
+  w.clock.simMs = 17 * GAME_MS_PER_HOUR;
   const n = w.npcs.ferreiro;
   n.needs.fome = 0;
   n.task = null;
@@ -88,7 +88,7 @@ test('comer leva 30 min de jogo e zera a fome', () => {
   n.pos = { ...w.map.locations.mercado.entry };
   const before = n.purse;
   stepWorld(w, 100);
-  stepWorld(w, 15_000); // até ~2,5 s andando dentro do mercado + 10 s comendo
+  stepWorld(w, GAME_MS_PER_HOUR / 2 + 6000); // até ~4 s andando dentro do mercado + meia hora de jogo comendo
   expect(n.needs.fome).toBeLessThan(5);
   expect(n.purse).toBe(before - 1);
 });

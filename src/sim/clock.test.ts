@@ -1,14 +1,14 @@
 import { expect, test } from 'vitest';
 import type { ClockState } from './types';
-import { advanceClock, dayNumber, formatGameTime, hourOfDay } from './clock';
+import { advanceClock, dayNumber, formatGameTime, GAME_MS_PER_HOUR, hourOfDay } from './clock';
 
 const c = (): ClockState => ({ simMs: 0, speed: 1, paused: false });
 
 test('começa no dia 1 às 06:00', () => expect(formatGameTime(c())).toBe('Dia 1, 06:00'));
 
-test('20s reais = 1 hora de jogo em 1x', () => {
+test('30s reais = 1 hora de jogo em 1x', () => {
   const k = c();
-  advanceClock(k, 20_000);
+  advanceClock(k, 30_000);
   expect(formatGameTime(k)).toBe('Dia 1, 07:00');
   expect(hourOfDay(k)).toBeCloseTo(7);
 });
@@ -27,7 +27,7 @@ test('pausado não avança', () => {
 
 test('vira o dia', () => {
   const k = c();
-  advanceClock(k, 18 * 20_000);
+  advanceClock(k, 18 * GAME_MS_PER_HOUR);
   expect(formatGameTime(k)).toBe('Dia 2, 00:00');
   expect(dayNumber(k)).toBe(2);
 });

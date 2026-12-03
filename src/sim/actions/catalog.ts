@@ -1,4 +1,4 @@
-import { gameMinutes, hourOfDay } from '../clock';
+import { GAME_MS_PER_HOUR, gameMinutes, hourOfDay } from '../clock';
 import { canRequestAudience, requestAudience } from '../audiences';
 import { eatFromGranary } from '../economy/stock';
 import { payWage } from '../economy/treasury';
@@ -49,7 +49,7 @@ const routineDefs: ActionDef[] = [
     tipo: 'ir_a',
     descricao: 'ir até um local (e ficar um tempo por lá)',
     params: [LOCAL],
-    durationMs: 20_000, // ~1 hora de jogo no lugar antes de decidir de novo
+    durationMs: GAME_MS_PER_HOUR / 2, // meia hora de jogo no lugar antes de decidir de novo
     routine: true,
     destination: (w, _a, p) => toLocation(w, p),
     execute: () => {},
@@ -58,7 +58,7 @@ const routineDefs: ActionDef[] = [
     tipo: 'comer',
     descricao: 'comer do celeiro do reino (no mercado custa 1 de ouro; em casa é de graça)',
     params: [{ ...LOCAL, required: false }],
-    durationMs: 10_000,
+    durationMs: GAME_MS_PER_HOUR / 2, // meia hora de refeição
     routine: true,
     destination: (w, a, p) => toLocation(w, { local: p.local ?? a.home }),
     execute: (w, a, p) => {
@@ -69,7 +69,7 @@ const routineDefs: ActionDef[] = [
     tipo: 'descansar',
     descricao: 'descansar ou dormir em casa',
     params: [],
-    durationMs: 20_000,
+    durationMs: GAME_MS_PER_HOUR, // blocos de 1 hora de jogo (repete a noite toda)
     routine: true,
     destination: (w, a) => toLocation(w, { local: a.status === 'preso' ? 'prisao' : a.home }),
     execute: () => {},
@@ -79,14 +79,14 @@ const routineDefs: ActionDef[] = [
     tipo: 'trabalhar',
     descricao: 'trabalhar no seu local de trabalho',
     params: [],
-    durationMs: 40_000,
+    durationMs: 2 * GAME_MS_PER_HOUR, // turno de 2 horas de jogo (paga um salário)
     routine: true,
     destination: (w, a) => toLocation(w, { local: a.workplace }),
     execute: (w, a) => payWage(w, a),
   },
 ];
 
-/** Depois de uma conversa, os dois participantes esperam este tempo (sim ms; 3 min em 1x ≈ 9 h de jogo) para puxar outra. */
+/** Depois de uma conversa, os dois participantes esperam este tempo (sim ms; 3 min em 1x = 6 h de jogo) para puxar outra. */
 export const CONVERSATION_COOLDOWN_MS = 180_000;
 
 const ALVO: ParamSpec = { name: 'alvo', kind: 'npc', required: true, descricao: 'id da pessoa' };

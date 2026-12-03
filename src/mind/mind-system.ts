@@ -28,7 +28,8 @@ export const BUBBLE_MS = 4000;
 /** Quantos NPCs têm "a vez" (pensam e agem) ao mesmo tempo. */
 export const MAX_ACTIVE_TURNS = 4;
 /** Uma vez dura no máximo isto (tempo real ativo); depois passa adiante. */
-export const TURN_MAX_MS = 90_000;
+/** Vez máxima: cabe um plano de ~3 ações no passo de 1,5 tile/s (ida + meia hora de jogo no lugar). */
+export const TURN_MAX_MS = 120_000;
 
 /** Sob carga (fila do local ou, no modo só nuvem, da nuvem), os NPCs pensam com menos frequência (até 2x mais devagar). */
 export function loadMultiplier(pendingLocal: number): number {

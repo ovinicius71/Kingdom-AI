@@ -227,7 +227,8 @@ test('quando um termina, a vez passa para quem espera há mais tempo', async () 
   expect(ms.activeTurns().sort()).toEqual(['aldric', 'campones', 'chanceler', 'ferreiro']);
 });
 
-test('quem segue o plano mantém a vez; vez longa expira em 90 s', async () => {
+test('quem segue o plano mantém a vez; vez longa expira em 120 s (plano de ~3 ações no passo calmo)', async () => {
+  expect(TURN_MAX_MS).toBe(120_000);
   npc.mind!.nextThinkAtMs = 0;
   ms.update(16);
   await flush();
