@@ -1,4 +1,6 @@
+import { emitEvent } from '../events';
 import { distance, findLocation, locationAt, stepToward } from '../map';
+import { aoLocal } from './presence';
 import type { RoyalResult } from '../royal';
 import type { GameMap, KingState, LocationId, Vec2, World } from '../types';
 
@@ -32,7 +34,12 @@ export function stepKing(world: World, dtMs: number): void {
   if (!k.alive || k.deposedBy) return;
   const t = targetOf(world);
   if (k.pos.x === t.x && k.pos.y === t.y) return;
-  k.pos = stepToward(k.pos, t, dtMs).pos;
+  const r = stepToward(k.pos, t, dtMs);
+  k.pos = r.pos;
+  if (r.arrived && k.destino !== 'sala_do_trono') {
+    const nome = world.map.locations[k.destino].name;
+    emitEvent(world, { kind: 'visita_rei', actorId: 'rei', pos: { ...k.pos }, visibility: 'publico', importance: 6, description: `O rei veio ${aoLocal(nome)}` });
+  }
 }
 
 export function kingArrived(world: World): boolean {

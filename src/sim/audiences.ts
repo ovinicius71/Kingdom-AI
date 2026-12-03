@@ -1,6 +1,8 @@
 import { gameMinutes } from './clock';
 import { addAlert } from './economy/alerts';
 import { emitEvent } from './events';
+import { locationAt } from './map';
+import { kingVisitLocation } from './regicide/presence';
 import { addMemory } from './memory';
 import { adjustRelation } from './relations';
 import type { Audience, Npc, World } from './types';
@@ -17,7 +19,11 @@ export function pendingAudiences(world: World): Audience[] {
 export function canRequestAudience(world: World, npc: Npc): boolean {
   if (!npc.mind || !npc.alive) return false;
   const pending = pendingAudiences(world);
-  if (pending.length >= MAX_PENDING_AUDIENCES || pending.some((a) => a.npcId === npc.id)) return false;
+  if (pending.some((a) => a.npcId === npc.id)) return false;
+  // com o rei no mesmo lugar, o pedido passa direto (não conta o limite)
+  const visita = kingVisitLocation(world);
+  const aoLado = visita !== null && locationAt(world.map, npc.pos)?.id === visita;
+  if (!aoLado && pending.length >= MAX_PENDING_AUDIENCES) return false;
   return npc.lastAudienceMin === undefined || gameMinutes(world.clock) - npc.lastAudienceMin >= AUDIENCE_COOLDOWN_MIN;
 }
 

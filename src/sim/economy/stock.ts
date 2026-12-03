@@ -1,3 +1,4 @@
+import { presenceFactor } from '../regicide/presence';
 import { gameMinutes } from '../clock';
 import { emitEvent, witnessesOf } from '../events';
 import { locationAt } from '../map';
@@ -94,7 +95,7 @@ export function dailyStock(world: World): void {
 /** Quem trabalha no local do próprio cargo, agora (fase performing). */
 export function workingAt(world: World, role: string | string[], locationId: string): number {
   const roles = Array.isArray(role) ? role : [role];
-  return Object.values(world.npcs).filter(
+  return presenceFactor(world, locationId) * Object.values(world.npcs).filter(
     (n) => n.alive && roles.includes(n.role) && n.task?.action.tipo === 'trabalhar' && n.task.phase === 'performing' && locationAt(world.map, n.pos)?.id === locationId,
   ).length;
 }
