@@ -30,7 +30,9 @@ export function defaultFakeResponder(messages: ChatMessage[]): string {
   if (system.includes('MODO: ordem')) {
     const r = Math.random();
     const modo = r < 0.7 ? 'bem' : r < 0.9 ? 'desviar' : 'fingir';
-    return JSON.stringify({ pensamento: '(falso) Vou ver o que dá para fazer.', modo, percentual_desviado: modo === 'desviar' ? 30 : 0, relato_ao_rei: '(falso) Feito, majestade.' });
+    const user = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
+    const ids = [...user.matchAll(/^- ([a-z_0-9]+): /gm)].map((m) => m[1]);
+    return JSON.stringify({ pensamento: '(falso) Vou ver o que dá para fazer.', modo, percentual_desviado: modo === 'desviar' ? 30 : 0, relato_ao_rei: '(falso) Feito, majestade.', escolhidos: ids, escolhido: ids[0] ?? null });
   }
   if (system.includes('MODO: resumo')) return JSON.stringify({ resumo: '(falso) Dias comuns no reino.' });
 

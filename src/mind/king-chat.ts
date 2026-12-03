@@ -54,7 +54,7 @@ export function buildKingChatMessages(world: World, npc: Npc, kingText: string):
     '## Formato',
     '{"fala": "o que você responde ao rei", "pensamento": "o que você pensa de verdade (privado)", "memoria": "o que você vai lembrar desta conversa", "afinidade_rei": 0, "promessa": null, "ordem": null}',
     'afinidade_rei: de -10 a 10, quanto a conversa mudou o que você sente pelo rei. promessa: texto do que você prometeu, ou null.',
-    'ordem (se houver), um de: {"tipo":"impostos","nivel":"baixo|medio|alto"} | {"tipo":"cultura","cultura":"trigo|cevada|nabo"} | {"tipo":"racionamento","ligar":true} | {"tipo":"comprar_comida","verba":100} | {"tipo":"construir","construcao":"celeiro|moinho|deposito"} | {"tipo":"reprimir"} | {"tipo":"banquete"} | {"tipo":"investigar","alvo":"nome ou id"}',
+    'ordem (se houver), um de: {"tipo":"impostos","nivel":"baixo|medio|alto"} | {"tipo":"cultura","cultura":"trigo|cevada|nabo"} | {"tipo":"racionamento","ligar":true} | {"tipo":"comprar_comida","verba":100} | {"tipo":"construir","construcao":"celeiro|moinho|deposito"} | {"tipo":"reprimir"} | {"tipo":"banquete"} | {"tipo":"investigar","alvo":"nome ou id"} | {"tipo":"organizar_guarda","dia":1,"noite":1} | {"tipo":"recrutar","quantidade":2} | {"tipo":"escolher_guarda_costas"}',
   ].join('\n');
 
   return [
@@ -72,6 +72,9 @@ const OrderSchema = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('reprimir') }),
   z.object({ tipo: z.literal('banquete') }),
   z.object({ tipo: z.literal('investigar'), alvo: z.string() }),
+  z.object({ tipo: z.literal('organizar_guarda'), dia: z.coerce.number().int().min(0).max(4), noite: z.coerce.number().int().min(0).max(4) }),
+  z.object({ tipo: z.literal('recrutar'), quantidade: z.coerce.number().int().min(1).max(3) }),
+  z.object({ tipo: z.literal('escolher_guarda_costas') }),
 ]);
 
 function toDecree(raw: unknown, world?: World): Decree | null {
@@ -94,6 +97,12 @@ function toDecree(raw: unknown, world?: World): Decree | null {
       return { kind: 'reprimir' };
     case 'banquete':
       return { kind: 'banquete' };
+    case 'organizar_guarda':
+      return { kind: 'organizar_guarda', dia: o.dia, noite: o.noite };
+    case 'recrutar':
+      return { kind: 'recrutar', quantidade: o.quantidade };
+    case 'escolher_guarda_costas':
+      return { kind: 'escolher_guarda_costas' };
     case 'investigar': {
       const n = world ? resolveNpc(world, o.alvo) : null;
       return n ? { kind: 'investigar', alvo: n.id, nome: n.name } : null;

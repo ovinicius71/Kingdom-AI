@@ -4,6 +4,7 @@ import { formatGameMinutes, gameMinutes } from '../sim/clock';
 import { daysUntilWinter, formatSeason } from '../sim/economy/calendar';
 import { describeDecree, investigationFacts } from '../sim/economy/orders';
 import type { Order, OrderMode } from '../sim/economy/types';
+import { guardsByLoyalty } from '../sim/regicide/guard-orders';
 import { selectRelevantMemories } from '../sim/memory';
 import { describeRelation, getRelation } from '../sim/relations';
 import type { Npc, World } from '../sim/types';
@@ -43,10 +44,24 @@ export function buildOrderMessages(world: World, order: Order, npc: Npc): ChatMe
     .sort((a, b) => a.timeMin - b.timeMin)
     .map((m) => `- [${formatGameMinutes(m.timeMin)}] ${m.text}`);
 
+  const kind = order.decree.kind;
+  const candidatos =
+    kind === 'organizar_guarda'
+      ? ['## Seus guardas (escolha quem fica em cada turno)', ...guardsByLoyalty(world).map((n) => `- ${n.id}: ${n.name} (lealdade ao rei ${Math.round(n.lealdadeRei ?? 50)})`), '']
+      : kind === 'escolher_guarda_costas'
+        ? ['## Quem pode ser o guarda-costas do rei', ...Object.values(world.npcs).filter((n) => n.mind && n.alive && n.status === 'livre' && n.id !== npc.id).map((n) => `- ${n.id}: ${n.name}, ${n.role}`), '']
+        : [];
+  const extra =
+    kind === 'organizar_guarda'
+      ? ', "escolhidos": ["ids dos guardas, primeiro os do dia, depois os da noite"]'
+      : kind === 'escolher_guarda_costas'
+        ? ', "escolhido": "id de quem você escolhe"'
+        : '';
   const user = [
     '## A ordem do rei',
     describeDecree(order.decree),
     '',
+    ...candidatos,
     '## O reino agora (o que um morador vê)',
     `- ${formatSeason(world)}; inverno em ${daysUntilWinter(world)} dias`,
     `- Comida no celeiro: ${foodText(world.economy.food, alive)}`,
@@ -60,7 +75,7 @@ export function buildOrderMessages(world: World, order: Order, npc: Npc): ChatMe
     ...(memories.length ? memories : ['- (nada marcante)']),
     '',
     '## Formato',
-    '{"pensamento": "o que você pensa de verdade (privado)", "modo": "bem|parcial|fingir|desviar", "percentual_desviado": 0, "relato_ao_rei": "o que você diz ao rei que fez"}',
+    `{"pensamento": "o que você pensa de verdade (privado)", "modo": "bem|parcial|fingir|desviar", "percentual_desviado": 0, "relato_ao_rei": "o que você diz ao rei que fez"${extra}}`,
   ].join('\n');
 
   return [
@@ -126,9 +141,11 @@ const Schema = z.object({
   modo: z.enum(['bem', 'parcial', 'fingir', 'desviar']),
   percentual_desviado: z.coerce.number().catch(0).default(0),
   relato_ao_rei: z.string(),
+  escolhidos: z.array(z.coerce.string()).catch([]).default([]),
+  escolhido: z.coerce.string().nullish().catch(null),
 });
 
-export interface ParsedOrderDecision { pensamento: string; modo: OrderMode; percentual: number; relato: string }
+export interface ParsedOrderDecision { pensamento: string; modo: OrderMode; percentual: number; relato: string; escolhidos: string[]; escolhido: string | null }
 
 export function parseOrderDecision(text: string): { ok: true; decision: ParsedOrderDecision } | { ok: false; error: string } {
   const json = extractJson(text);
@@ -136,5 +153,5 @@ export function parseOrderDecision(text: string): { ok: true; decision: ParsedOr
   const r = Schema.safeParse(json);
   if (!r.success) return { ok: false, error: r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') };
   const percentual = Math.max(0, Math.min(100, Number.isFinite(r.data.percentual_desviado) ? r.data.percentual_desviado : 0));
-  return { ok: true, decision: { pensamento: r.data.pensamento, modo: r.data.modo, percentual, relato: r.data.relato_ao_rei } };
+  return { ok: true, decision: { pensamento: r.data.pensamento, modo: r.data.modo, percentual, relato: r.data.relato_ao_rei, escolhidos: r.data.escolhidos, escolhido: r.data.escolhido ?? null } };
 }

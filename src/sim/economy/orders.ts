@@ -8,6 +8,8 @@ import { seasonOf } from './calendar';
 import { crisisActive } from './crises';
 import { repress } from './satisfaction';
 import { pocket, spend } from './treasury';
+import { appoint } from '../royal';
+import { buildShifts, enlist, recruitable } from '../regicide/guard-orders';
 import type { Cargo, Decree, DecreeKind, Order, OrderMode, TaxLevel } from './types';
 
 export const CARGO_NAMES: Record<Cargo, string> = {
@@ -30,6 +32,9 @@ export const DECREE_CARGO: Record<DecreeKind, Cargo> = {
   construir: 'mestre_obras',
   reprimir: 'capitao',
   investigar: 'espiao',
+  organizar_guarda: 'capitao',
+  recrutar: 'capitao',
+  escolher_guarda_costas: 'capitao',
 };
 
 /** Vivo e livre (nem preso, nem exilado, nem executado). */
@@ -48,6 +53,8 @@ export const BANQUET_MIN = 2 * 1440;
 export const DELIVERY_MIN = 12 * 60;
 export const DELIVERY_LATE_MIN = 36 * 60;
 export const MAX_ORDERS = 50;
+/** Custo de cada recruta (fora o soldo diário). */
+export const RECRUTA_OURO = 15;
 
 /** Quem ocupa o cargo (vivo e livre); senão o chanceler (vivo e livre); senão ninguém. */
 export function responsibleFor(world: World, kind: DecreeKind): Npc | null {
@@ -85,12 +92,18 @@ export function describeDecree(d: Decree): string {
       return 'Dar um banquete';
     case 'investigar':
       return `Investigar ${d.nome}`;
+    case 'organizar_guarda':
+      return `Organizar a guarda do rei (${d.dia} de dia, ${d.noite} de noite)`;
+    case 'recrutar':
+      return `Recrutar ${d.quantidade} ${d.quantidade === 1 ? 'soldado' : 'soldados'}`;
+    case 'escolher_guarda_costas':
+      return 'Escolher um guarda-costas para o rei';
   }
 }
 
 /** Erro em pt-BR se o rei (com o que ele sabe) não pode pagar ou fazer isto; senão null. */
 /** Kinds em que um decreto novo substitui o anterior ainda sem resposta. */
-const SUPERSEDES: DecreeKind[] = ['impostos', 'racionamento', 'cultura'];
+const SUPERSEDES: DecreeKind[] = ['impostos', 'racionamento', 'cultura', 'organizar_guarda'];
 
 /** O que as ordens ainda sem resposta já comprometeram (ouro, madeira, comida). */
 function pendingCosts(world: World): { gold: number; wood: number; food: number } {
@@ -107,6 +120,7 @@ function pendingCosts(world: World): { gold: number; wood: number; food: number 
       c.gold += BANQUET_GOLD;
       c.food += BANQUET_FOOD;
     }
+    if (d.kind === 'recrutar') c.gold += RECRUTA_OURO * d.quantidade;
   }
   return c;
 }
@@ -134,6 +148,14 @@ function decreeError(world: World, d: Decree): string | null {
     if (wood < def.madeira) return `Falta madeira: ${def.nome} precisa de ${def.madeira}.`;
   }
   if (d.kind === 'investigar' && !world.npcs[d.alvo]?.alive) return 'Não dá para investigar quem não está no reino.';
+  if (d.kind === 'recrutar') {
+    if (!Number.isInteger(d.quantidade) || d.quantidade < 1 || d.quantidade > 3) return 'Recrute de 1 a 3 soldados por vez.';
+    if (gold < RECRUTA_OURO * d.quantidade) return `Falta ouro: cada recruta custa ${RECRUTA_OURO}.`;
+  }
+  if (d.kind === 'organizar_guarda') {
+    const ok = (v: number) => Number.isInteger(v) && v >= 0 && v <= 4;
+    if (!ok(d.dia) || !ok(d.noite)) return 'Cada turno tem de 0 a 4 guardas.';
+  }
   if (d.kind === 'banquete') {
     if (food < BANQUET_FOOD) return `Falta comida: o banquete gasta ${BANQUET_FOOD}.`;
     if (gold < BANQUET_GOLD) return `Falta ouro: o banquete custa ${BANQUET_GOLD}.`;
@@ -184,7 +206,16 @@ function partialLevel(from: TaxLevel, to: TaxLevel): TaxLevel {
   return Math.abs(LEVELS.indexOf(from) - LEVELS.indexOf(to)) > 1 ? 'medio' : to;
 }
 
-export interface OrderDecision { modo: OrderMode; percentual: number; relato: string; pensamento: string }
+export interface OrderDecision {
+  modo: OrderMode;
+  percentual: number;
+  relato: string;
+  pensamento: string;
+  /** organizar_guarda: ids dos guardas na ordem (primeiro os do dia). */
+  escolhidos?: string[];
+  /** escolher_guarda_costas: id de quem a capitã escolheu. */
+  escolhido?: string | null;
+}
 
 /** Aplica como o responsável decidiu executar a ordem (a IA só escolhe o modo e o percentual). */
 export function applyOrderDecision(world: World, order: Order, dec: OrderDecision): void {
@@ -195,8 +226,33 @@ export function applyOrderDecision(world: World, order: Order, dec: OrderDecisio
   const p = Math.max(0, Math.min(100, dec.percentual)) / 100;
   const d = order.decree;
   const now = gameMinutes(world.clock);
+  let effectiveMode: OrderMode = modo;
 
   switch (d.kind) {
+    case 'organizar_guarda': {
+      const pedido = buildShifts(world, d.dia, d.noite, dec.escolhidos ?? []);
+      eco.escalaRelatada = { ...pedido };
+      if (modo === 'bem') eco.escala = pedido;
+      else if (modo !== 'fingir') eco.escala = buildShifts(world, Math.floor(d.dia / 2), Math.floor(d.noite / 2), dec.escolhidos ?? []);
+      break;
+    }
+    case 'recrutar': {
+      const total = RECRUTA_OURO * d.quantidade;
+      const n = modo === 'bem' ? d.quantidade : modo === 'parcial' ? Math.floor(d.quantidade / 2) : modo === 'desviar' ? Math.floor(d.quantidade * (1 - p)) : 0;
+      const real = modo === 'fingir' ? 0 : modo === 'parcial' ? RECRUTA_OURO * n : total;
+      if (!spend(world, `Recrutas (${d.quantidade})`, total, real)) {
+        addAlert(world, 'O tesouro não tinha ouro para os recrutas');
+        break;
+      }
+      if (modo === 'desviar' && resp) pocket(world, resp, total * p, 'do recrutamento');
+      recruitable(world).slice(0, n).forEach(enlist);
+      break;
+    }
+    case 'escolher_guarda_costas': {
+      const id = dec.escolhido ?? '';
+      if (modo === 'fingir' || !world.npcs[id] || !appoint(world, id, 'guarda_costas').ok) effectiveMode = 'fingir';
+      break;
+    }
     case 'impostos':
       if (modo === 'bem') Object.assign(eco, { taxLevel: d.level, taxSkimPct: 0 });
       else if (modo === 'parcial') Object.assign(eco, { taxLevel: partialLevel(eco.taxLevel, d.level), taxSkimPct: 0 });
@@ -255,7 +311,7 @@ export function applyOrderDecision(world: World, order: Order, dec: OrderDecisio
       break;
   }
 
-  Object.assign(order, { status: 'executada', mode: modo, skimPct: modo === 'desviar' ? p * 100 : 0, relato: dec.relato, pensamento: dec.pensamento });
+  Object.assign(order, { status: 'executada', mode: effectiveMode, skimPct: effectiveMode === 'desviar' ? p * 100 : 0, relato: dec.relato, pensamento: dec.pensamento });
 }
 
 /** O que a simulação sabe de verdade sobre alguém (o espião descobre isto). */

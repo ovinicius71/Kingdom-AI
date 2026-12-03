@@ -33,7 +33,18 @@ export interface ActiveCrisis { id: CrisisId; untilMin: number }
 
 export interface LedgerEntry { timeMin: number; descricao: string; declarado: number; real: number }
 
-export type DecreeKind = 'impostos' | 'cultura' | 'racionamento' | 'comprar_comida' | 'construir' | 'reprimir' | 'banquete' | 'investigar';
+export type DecreeKind =
+  | 'impostos'
+  | 'cultura'
+  | 'racionamento'
+  | 'comprar_comida'
+  | 'construir'
+  | 'reprimir'
+  | 'banquete'
+  | 'investigar'
+  | 'organizar_guarda'
+  | 'recrutar'
+  | 'escolher_guarda_costas';
 export type Decree =
   | { kind: 'impostos'; level: TaxLevel }
   | { kind: 'cultura'; crop: CropId }
@@ -42,7 +53,10 @@ export type Decree =
   | { kind: 'construir'; building: BuildingId }
   | { kind: 'reprimir' }
   | { kind: 'banquete' }
-  | { kind: 'investigar'; alvo: NpcId; nome: string };
+  | { kind: 'investigar'; alvo: NpcId; nome: string }
+  | { kind: 'organizar_guarda'; dia: number; noite: number }
+  | { kind: 'recrutar'; quantidade: number }
+  | { kind: 'escolher_guarda_costas' };
 
 export type OrderMode = 'bem' | 'parcial' | 'fingir' | 'desviar';
 

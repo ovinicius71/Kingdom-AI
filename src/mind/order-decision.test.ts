@@ -21,7 +21,7 @@ test('prompt da ordem tem o decreto, o modo e só as memórias do responsável',
 
 test('parse aceita cercas, limita percentual e exige modo válido', () => {
   const r = parseOrderDecision('```json\n{"pensamento":"p","modo":"desviar","percentual_desviado":"150","relato_ao_rei":"Feito"}\n```');
-  expect(r).toEqual({ ok: true, decision: { pensamento: 'p', modo: 'desviar', percentual: 100, relato: 'Feito' } });
+  expect(r).toEqual({ ok: true, decision: { pensamento: 'p', modo: 'desviar', percentual: 100, relato: 'Feito', escolhidos: [], escolhido: null } });
   expect(parseOrderDecision('{"pensamento":"p","modo":"roubar tudo","relato_ao_rei":"x"}').ok).toBe(false);
   expect(parseOrderDecision('{"pensamento":"p","modo":"bem","relato_ao_rei":"x"}')).toMatchObject({ ok: true, decision: { percentual: 0 } });
   expect(parseOrderDecision('nada').ok).toBe(false);
