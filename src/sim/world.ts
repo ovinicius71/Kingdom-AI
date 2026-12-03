@@ -3,6 +3,7 @@ import { createBackgroundCast, MIND_CAST, type CastEntry } from './cast';
 import { seasonOf } from './economy/calendar';
 import { createEconomy, stepEconomy } from './economy/index';
 import { createDefaultMap } from './map';
+import { createKing, stepKing } from './regicide/king';
 import { createRng } from './rng';
 import { chooseRoutineTask, isCriticalHunger, recentlyFailedMeal, updateNeeds } from './routine';
 import type { Npc, World } from './types';
@@ -102,6 +103,7 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
     seed,
     audiences: [],
     kingChats: {},
+    king: createKing(map),
   };
 }
 
@@ -129,6 +131,7 @@ export function stepWorld(world: World, simDtMs: number): void {
   while (remaining > 0) {
     const dt = Math.min(SIM_STEP_MS, remaining);
     remaining -= dt;
+    stepKing(world, dt);
     for (const npc of Object.values(world.npcs)) if (npc.alive) stepNpc(world, npc, dt);
   }
   world.bubbles = world.bubbles.filter((b) => b.untilSimMs > world.clock.simMs);

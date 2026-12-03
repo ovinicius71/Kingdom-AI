@@ -1,5 +1,6 @@
 import { createEconomy } from './economy/index';
 import { createDefaultMap } from './map';
+import { createKing } from './regicide/king';
 import type { Npc, World } from './types';
 
 let counter = 0;
@@ -33,9 +34,10 @@ export function mkNpc(over: { mind?: boolean } & Partial<Omit<Npc, 'mind'>> = {}
 }
 
 export function mkWorld(npcs: Npc[]): World {
+  const map = createDefaultMap(20);
   return {
     clock: { simMs: 0, speed: 1, paused: false },
-    map: createDefaultMap(20),
+    map,
     npcs: Object.fromEntries(npcs.map((n) => [n.id, n])),
     events: [],
     pendingConversations: [],
@@ -46,5 +48,6 @@ export function mkWorld(npcs: Npc[]): World {
     seed: 1,
     audiences: [],
     kingChats: {},
+    king: createKing(map),
   };
 }

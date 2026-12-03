@@ -143,4 +143,16 @@ export interface World {
   audiences: Audience[];
   /** Conversas do rei com cada súdito. */
   kingChats: Record<NpcId, ChatLine[]>;
+  king: KingState;
+}
+
+/** O rei: não é um NPC; anda só quando o jogador manda. */
+export interface KingState {
+  alive: boolean;
+  pos: Vec2;
+  destino: LocationId;
+  deposedBy?: NpcId;
+  killedBy?: NpcId;
+  /** Quem tentou envenená-lo e falhou (só a investigação descobre). */
+  poisonAttempts: NpcId[];
 }
