@@ -9,6 +9,7 @@ import type { Conspiracy, Npc, World } from '../types';
 import { blockChance, defendersOf, isAccomplice, killKing } from './attack';
 import { isBodyguard, isGuard } from './guard';
 import { kingInCastle } from './king';
+import { isConsort, isRoyal } from '../family/couples';
 
 export const VENENO_CHANCE = 0.35;
 /** Nobres com mente: cada um soma meia força a um golpe. */
@@ -32,6 +33,9 @@ export function tryPoison(world: World, actor: Npc, roll: () => number = () => w
   return false;
 }
 
+/** Filho (já adulto) da princesa ou do príncipe. */
+const isRoyalChild = (n: Npc) => !!((n.maeId && isRoyal(n.maeId)) || (n.paiId && isRoyal(n.paiId))) && n.role !== 'criança';
+
 const members = (world: World, c: Conspiracy): Npc[] => [c.liderId, ...c.membros].map((id) => world.npcs[id]).filter(isFree);
 
 /** 1 por guarda (ou o guarda-costas) da conspiração, onde estiver; 0,5 por nobre com mente. */
@@ -39,7 +43,7 @@ export function coupStrength(world: World, c: Conspiracy): number {
   let s = 0;
   for (const n of members(world, c)) {
     if (isGuard(n) || isBodyguard(world, n)) s += 1;
-    else if (NOBRES.has(n.id) && n.mind) s += 0.5;
+    else if (n.mind && (NOBRES.has(n.id) || isConsort(world, n.id) || isRoyalChild(n))) s += 0.5;
   }
   return s;
 }

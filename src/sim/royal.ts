@@ -4,7 +4,8 @@ import { spend } from './economy/treasury';
 import type { Cargo } from './economy/types';
 import { emitEvent, witnessesOf } from './events';
 import { promoteToMind } from './promotion';
-import { onLeaveKingdom } from './family/couples';
+import { onLeaveKingdom, spouseOf } from './family/couples';
+import { childrenOf } from './family/people';
 import { isGuard, onDuty, type Turno } from './regicide/guard';
 import { addMemory } from './memory';
 import { adjustRelation } from './relations';
@@ -43,11 +44,13 @@ function remember(world: World, npc: Npc, text: string, importance: number): voi
   addMemory(world, npc, { timeMin: gameMinutes(world.clock), text, importance, source: 'vivido' });
 }
 
-/** Quem gostava (afinidade > 30) do alvo fica com raiva do rei. */
+/** Quem gostava (afinidade > 30) do alvo fica com raiva do rei; a família (cônjuge, filhos e pais), sempre e em dobro. */
 function friendsResent(world: World, target: Npc, delta: number): void {
+  const familia = new Set([spouseOf(world, target.id)?.id, target.paiId, target.maeId, ...childrenOf(world, target.id).map((f) => f.id)].filter(Boolean));
   for (const o of Object.values(world.npcs)) {
     if (!o.alive || o.id === target.id) continue;
-    if ((o.relations[target.id]?.afinidade ?? 0) > 30) adjustRelation(o, 'rei', { afinidade: -delta });
+    if (familia.has(o.id)) adjustRelation(o, 'rei', { afinidade: -2 * delta });
+    else if ((o.relations[target.id]?.afinidade ?? 0) > 30) adjustRelation(o, 'rei', { afinidade: -delta });
   }
 }
 

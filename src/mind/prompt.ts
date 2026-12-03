@@ -11,6 +11,8 @@ import { BUILDINGS } from '../sim/economy/buildings';
 import { daysUntilWinter, formatSeason } from '../sim/economy/calendar';
 import { describeDecree, PUBLIC_DECREES } from '../sim/economy/orders';
 import { foodText, STAGE_TEXT } from './order-decision';
+import { coupleOf, partnerId } from '../sim/family/couples';
+import { childrenOf } from '../sim/family/people';
 
 export const KNOWN_PEOPLE = 8;
 
@@ -66,6 +68,19 @@ export function kingdomLines(world: World): string[] {
   ];
 }
 
+/** Família: cônjuge, namoro e filhos (os secretos, só para o pai verdadeiro). */
+function familyLines(world: World, npc: Npc): string[] {
+  const out: string[] = [];
+  const c = coupleOf(world, npc.id);
+  const par = c ? world.npcs[partnerId(c, npc.id)] : undefined;
+  if (c && par) out.push(c.estado === 'casados' ? `- Seu cônjuge: ${par.name}` : `- Você namora ${par.name}`);
+  const filhos = childrenOf(world, npc.id).filter((f) => f.alive);
+  if (filhos.length) out.push(`- Seus filhos: ${filhos.map((f) => f.name).join(', ')}`);
+  const secretos = Object.values(world.npcs).filter((f) => f.alive && f.paiVerdadeiroId === npc.id);
+  if (secretos.length) out.push(`- Seus filhos (em segredo): ${secretos.map((f) => f.name).join(', ')}`);
+  return out;
+}
+
 /** O que a pessoa combinou contra o rei (só ela e os cúmplices sabem). */
 function plotLines(world: World, npc: Npc): string[] {
   const nome = (id: string) => world.npcs[id]?.name ?? id;
@@ -110,6 +125,7 @@ export function buildThinkMessages(world: World, npc: Npc): ChatMessage[] {
     `- Seu ouro: ${npc.purse}`,
     ...(cargosOf(world, npc.id).length ? [`- Seus cargos: ${cargosOf(world, npc.id).map((c) => CARGO_NAMES[c]).join(', ')}`] : []),
     ...(world.economy.cargos.guarda_costas === npc.id ? ['- Seu dever: ficar ao lado do rei e protegê-lo (de dia o acompanha; à noite dorme perto dele).'] : []),
+    ...familyLines(world, npc),
     ...plotLines(world, npc),
     ...(npc.status === 'preso' ? ['- Você está PRESO na prisão do castelo.'] : []),
     `- Fazendo agora: ${npc.task ? describeAction(world, npc.task.action) : 'nada'}`,

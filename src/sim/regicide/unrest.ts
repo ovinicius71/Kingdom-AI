@@ -7,6 +7,7 @@ import { adjustRelation, getRelation } from '../relations';
 import { withRng } from '../rng';
 import type { Npc, World } from '../types';
 import { kingLocationId } from './king';
+import { isConsort } from '../family/couples';
 
 export const SEED_COOLDOWN_MIN = 2 * 1440;
 export const SURTO_CHANCE = 0.03;
@@ -31,7 +32,8 @@ export function seedIdeas(world: World): void {
     if (!n.mind || !isFree(n)) continue;
     if (n.lastSeedMin !== undefined && now - n.lastSeedMin < SEED_COOLDOWN_MIN) continue;
     if (getRelation(n, 'rei').afinidade > -40) continue;
-    const motivo = n.satisfacao < 25 || n.traits.ambicao >= 80 || recent(world, n.lostCargoMin) || friendPunished(world, n);
+    const ambicaoMin = isConsort(world, n.id) ? 60 : 80; // perto da coroa, a ambição pesa mais
+    const motivo = n.satisfacao < 25 || n.traits.ambicao >= ambicaoMin || recent(world, n.lostCargoMin) || friendPunished(world, n);
     if (!motivo) continue;
     n.lastSeedMin = now;
     emitEvent(world, {
