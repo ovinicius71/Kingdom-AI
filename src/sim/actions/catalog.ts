@@ -185,8 +185,9 @@ const socialDefs: ActionDef[] = [
     },
   ),
   social('cortejar', 'cortejar alguém (flertar, demonstrar interesse amoroso)', 'cortejou', 'discreto', 4, (_w, a, t) => {
-    if (getRelation(t, a.id).afinidade >= 40) adjustRelation(t, a.id, { romance: 10, afinidade: 5 });
+    if (getRelation(t, a.id).afinidade >= 20) adjustRelation(t, a.id, { romance: 10, afinidade: 5 });
     else adjustRelation(t, a.id, { afinidade: -5 });
+    adjustRelation(a, t.id, { romance: 5 }); // quem corteja se envolve mais
   }),
   social('fazer_as_pazes', 'tentar fazer as pazes com alguém', 'fez as pazes com', 'publico', 3, (_w, a, t) => {
     adjustRelation(t, a.id, { afinidade: getRelation(t, a.id).confianca >= 20 ? 8 : 3 });

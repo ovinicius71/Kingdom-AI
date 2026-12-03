@@ -12,8 +12,8 @@ export function defaultFakeResponder(messages: ChatMessage[]): string {
         { quem: 'b', texto: '(falso) Para você, sempre.' },
       ],
       resultado: {
-        a: { afinidade: 2, confianca: 1, memoria: '(falso) Conversamos um pouco.', compartilhou: [] },
-        b: { afinidade: 2, confianca: 1, memoria: '(falso) Conversamos um pouco.', compartilhou: [] },
+        a: { afinidade: 2, confianca: 1, romance: 0, memoria: '(falso) Conversamos um pouco.', compartilhou: [] },
+        b: { afinidade: 2, confianca: 1, romance: 0, memoria: '(falso) Conversamos um pouco.', compartilhou: [] },
       },
       resumo: '(falso) Uma conversa amigável.',
       ...(messages.some((m) => m.content.includes('"resposta_b"'))

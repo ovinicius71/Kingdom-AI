@@ -15,7 +15,7 @@ export const MAX_FALAS = 8;
 export const FALA_MS = 3000;
 const MEMORIES_PER_SIDE = 8;
 
-export interface SideOutcome { afinidade: number; confianca: number; memoria: string; compartilhou: string[] }
+export interface SideOutcome { afinidade: number; confianca: number; romance?: number; memoria: string; compartilhou: string[] }
 export interface ConversationOutcome {
   falas: { quem: 'a' | 'b'; texto: string }[];
   resultado: { a: SideOutcome; b: SideOutcome };
@@ -27,6 +27,7 @@ export interface ConversationOutcome {
 const Side = z.object({
   afinidade: z.coerce.number().catch(0),
   confianca: z.coerce.number().catch(0),
+  romance: z.coerce.number().catch(0).default(0),
   memoria: z.string(),
   compartilhou: z.array(z.coerce.string()).catch([]).default([]),
 });
@@ -86,8 +87,8 @@ export function buildConversationMessages(world: World, conv: PendingConversatio
     '## Formato',
     '{"falas": [{"quem": "a", "texto": "..."}, {"quem": "b", "texto": "..."}],',
     ' "resultado": {',
-    '   "a": {"afinidade": <mudança de -15 a 15 no que A sente por B>, "confianca": <-15 a 15>, "memoria": "o que A vai lembrar desta conversa", "compartilhou": ["ids das memórias de A que A contou para B"]},',
-    '   "b": {"afinidade": <-15 a 15>, "confianca": <-15 a 15>, "memoria": "o que B vai lembrar", "compartilhou": ["ids das memórias de B que B contou para A"]}',
+    '   "a": {"afinidade": <mudança de -15 a 15 no que A sente por B>, "confianca": <-15 a 15>, "romance": <-10 a 15, se surgiu atração (0 se não)>, "memoria": "o que A vai lembrar desta conversa", "compartilhou": ["ids das memórias de A que A contou para B"]},',
+    '   "b": {"afinidade": <-15 a 15>, "confianca": <-15 a 15>, "romance": <-10 a 15>, "memoria": "o que B vai lembrar", "compartilhou": ["ids das memórias de B que B contou para A"]}',
     ' },',
     conv.proposta ? ' "resumo": "uma frase resumindo a conversa",\n "resposta_b": "aceitou|recusou|fingiu_aceitar"}' : ' "resumo": "uma frase resumindo a conversa"}',
   ].join('\n');
@@ -128,7 +129,8 @@ export function applyConversation(world: World, conv: PendingConversation, o: Co
   ];
   for (const [me, other, s] of sides) {
     if (!me?.alive || !other) continue;
-    adjustRelation(me, other.id, { afinidade: clampDelta(s.afinidade), confianca: clampDelta(s.confianca) });
+    const romance = Math.max(-10, Math.min(15, Number.isFinite(s.romance) ? (s.romance ?? 0) : 0));
+    adjustRelation(me, other.id, { afinidade: clampDelta(s.afinidade), confianca: clampDelta(s.confianca), romance });
     if (s.memoria) addMemory(world, me, { timeMin: now, text: s.memoria, importance: 3, source: 'vivido' });
   }
   for (const [me, other, s] of sides) {
