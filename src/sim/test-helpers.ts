@@ -14,6 +14,7 @@ export function mkNpc(over: { mind?: boolean } & Partial<Omit<Npc, 'mind'>> = {}
     name: rest.name ?? id,
     age: 30,
     role: 'camponês',
+    sexo: 'm',
     home: 'casa_1',
     workplace: 'fazendas',
     pos: { x: 10, y: 10 },
@@ -51,5 +52,7 @@ export function mkWorld(npcs: Npc[]): World {
     king: createKing(map),
     conspiracies: [],
     contracts: [],
+    couples: [],
+    affairs: [],
   };
 }

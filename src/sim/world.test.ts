@@ -129,7 +129,7 @@ describe('moradias', () => {
     for (const id of ['mestre_obras', 'espia_mor', 'ferreiro', 'padeira', 'campones']) expect(w.map.locations[w.npcs[id].home].kind, id).toBe('casa');
   });
 
-  test('povo mora conforme o ofício; o resto divide casas de 3', () => {
+  test('povo mora conforme o ofício; o resto divide casas de 3 (mais um cônjuge)', () => {
     const byRole: Record<string, string> = { 'servo do castelo': 'sala_do_trono', soldado: 'quartel', coroinha: 'igreja', carcereiro: 'prisao' };
     const perHouse: Record<string, number> = {};
     for (const n of Object.values(w.npcs).filter((n) => !n.mind)) {
@@ -139,7 +139,7 @@ describe('moradias', () => {
         perHouse[n.home] = (perHouse[n.home] ?? 0) + 1;
       }
     }
-    expect(Math.max(...Object.values(perHouse))).toBeLessThanOrEqual(3);
+    expect(Math.max(...Object.values(perHouse))).toBeLessThanOrEqual(4); // 3 por casa, mais o cônjuge de um casal que se mudou
   });
 
   test('todos nascem dentro da própria moradia', () => {

@@ -5,6 +5,9 @@ import { seasonOf } from './economy/calendar';
 import { createEconomy, stepEconomy } from './economy/index';
 import { createDefaultMap } from './map';
 import { initialShifts, onDuty } from './regicide/guard';
+import { canRomance, MIND_SEXO, sexoFromName, isAdult } from './family/people';
+import type { Rng } from './rng';
+import type { Couple, GameMap } from './types';
 import { createKing, stepKing } from './regicide/king';
 import { createRng } from './rng';
 import { chooseRoutineTask, isCriticalHunger, recentlyFailedMeal, updateNeeds } from './routine';
@@ -48,6 +51,7 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
   const mkNpc = (c: CastEntry, home: string, withMind: boolean): Npc => ({
     id: c.id,
     name: c.name,
+    sexo: MIND_SEXO[c.id] ?? (withMind ? 'm' : sexoFromName(c.name)),
     age: c.age,
     role: c.role,
     home,
@@ -92,9 +96,16 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
     a.relations.rei = { afinidade: Math.round((a.traits.lealdade - 50) / 2), confianca: 30, medo: 20, romance: 0 };
   }
 
+  // atração inicial leve entre as mentes adultas (o padre fica de fora)
+  // sorteios de família numa sequência própria: não mexem no resto do mundo (crises, rotina) já calibrado
+  const famRng = createRng(seed ^ 0x5a17);
+  const romantics = minds.filter(canRomance);
+  for (const a of romantics) for (const b of romantics) if (a !== b) a.relations[b.id].romance = famRng.int(0, 20);
+
   const economy = createEconomy();
   economy.escala = initialShifts(Object.values(npcs));
   economy.escalaRelatada = { ...economy.escala };
+  const couples = initialCouples(npcs, map, economy.escala, famRng);
 
   return {
     clock: { simMs: 0, speed: 1, paused: false },
@@ -112,7 +123,35 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
     king: createKing(map),
     conspiracies: [],
     contracts: [],
+    couples,
+    affairs: [],
   };
+}
+
+/** 4 casais do povo já casados no começo (adultos de casa comum, de sexos diferentes, fora da escala da guarda). */
+function initialCouples(npcs: Record<string, Npc>, map: GameMap, escala: Record<string, unknown>, rng: Rng): Couple[] {
+  const elegivel = (n: Npc) => !n.mind && isAdult(n) && map.locations[n.home]?.kind === 'casa' && escala[n.id] === undefined;
+  const shuffle = <T>(xs: T[]) => {
+    const a = [...xs];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = rng.int(0, i);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const mulheres = shuffle(Object.values(npcs).filter((n) => elegivel(n) && n.sexo === 'f'));
+  const homens = shuffle(Object.values(npcs).filter((n) => elegivel(n) && n.sexo === 'm'));
+  const out: Couple[] = [];
+  const casas = new Set<string>();
+  // uma esposa por casa, para nenhuma casa passar de 3 + 1
+  const esposas = mulheres.filter((m) => !casas.has(m.home) && (casas.add(m.home), true));
+  for (let i = 0; i < 4 && i < esposas.length && i < homens.length; i++) {
+    const [a, b] = [esposas[i], homens[i]];
+    b.home = a.home;
+    b.pos = { ...a.pos }; // o marido já começa na casa da esposa
+    out.push({ id: `p0-${i + 1}`, aId: a.id, bId: b.id, estado: 'casados', desdeMin: 0, arranjado: false });
+  }
+  return out;
 }
 
 function stepNpc(world: World, npc: Npc, dt: number): void {

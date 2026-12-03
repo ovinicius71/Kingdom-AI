@@ -108,6 +108,17 @@ export interface Npc {
   releasedAtMin?: number;
   /** Quando o rei lhe tirou um cargo (min de jogo). */
   lostCargoMin?: number;
+  sexo: 'f' | 'm';
+  /** Pai oficial e mãe. */
+  paiId?: NpcId;
+  maeId?: NpcId;
+  /** Pai verdadeiro, quando não é o oficial (só o observador vê). */
+  paiVerdadeiroId?: NpcId;
+  /** Grávida até quando (min de jogo) e de quem (o pai verdadeiro). */
+  gravidaAteMin?: number;
+  gravidaDeId?: NpcId;
+  /** Quando nasceu (min de jogo), para quem nasceu na partida. */
+  nasceuMin?: number;
 }
 
 export type Visibility = 'publico' | 'discreto' | 'secreto';
@@ -165,7 +176,25 @@ export interface World {
   conspiracies: Conspiracy[];
   /** Contratos para matar o rei (verdade; só o observador vê). */
   contracts: Contract[];
+  /** Namoros e casamentos ativos. */
+  couples: Couple[];
+  /** Casos secretos (traição; só o observador vê). */
+  affairs: Affair[];
 }
+
+export interface Couple {
+  id: string;
+  aId: NpcId;
+  bId: NpcId;
+  estado: 'namorando' | 'casados';
+  desdeMin: number;
+  /** Arranjado pelo rei. */
+  arranjado: boolean;
+  /** Quem só fingiu aceitar (interesse; só o observador vê). */
+  fingido?: NpcId;
+}
+
+export interface Affair { id: string; aId: NpcId; bId: NpcId; desdeMin: number; descoberto: boolean; fingido?: NpcId }
 
 export interface Conspiracy { id: string; liderId: NpcId; membros: NpcId[]; criadaMin: number }
 
