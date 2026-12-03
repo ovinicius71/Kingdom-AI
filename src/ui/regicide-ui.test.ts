@@ -44,3 +44,9 @@ test('a ficha oferece o turno só para quem é da guarda', () => {
   expect(subjectView(w, 'capitao_guarda').podeTurno).toBe(true);
   expect(subjectView(w, 'padeira').podeTurno).toBe(false);
 });
+
+test('linhas do painel escondidas somem de verdade (o display: flex não pode vencer o hidden)', async () => {
+  const { readFileSync } = await import('fs');
+  const css = readFileSync('src/ui/styles.css', 'utf8');
+  expect(css).toMatch(/\.kg-row\[hidden\]\s*\{\s*display:\s*none/);
+});

@@ -81,3 +81,10 @@ test('de serviço, fome 70 não tira do posto (fome crítica ainda tira, no pass
   stepWorld(w, 100);
   expect(taskOf(diurno)?.action.tipo).toBe('comer');
 });
+
+test('no início do turno o guarda larga o descanso e vai para o lado do rei', () => {
+  at(6);
+  diurno.task = { action: { tipo: 'descansar', params: { local: 'quartel' } }, fromPlan: false, phase: 'performing', target: { ...diurno.pos }, remainingMs: GAME_MS_PER_HOUR, elapsedMs: 0 };
+  stepWorld(w, 100);
+  expect(taskOf(diurno)?.action.tipo).toBe('escoltar');
+});

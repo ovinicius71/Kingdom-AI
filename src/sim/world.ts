@@ -3,7 +3,7 @@ import { createBackgroundCast, MIND_CAST, type CastEntry } from './cast';
 import { seasonOf } from './economy/calendar';
 import { createEconomy, stepEconomy } from './economy/index';
 import { createDefaultMap } from './map';
-import { initialShifts } from './regicide/guard';
+import { initialShifts, onDuty } from './regicide/guard';
 import { createKing, stepKing } from './regicide/king';
 import { createRng } from './rng';
 import { chooseRoutineTask, isCriticalHunger, recentlyFailedMeal, updateNeeds } from './routine';
@@ -121,6 +121,10 @@ function stepNpc(world: World, npc: Npc, dt: number): void {
     if (npc.task?.fromPlan && npc.mind) npc.mind.plan.unshift(npc.task.action);
     startTask(world, npc, chooseRoutineTask(world, npc), false);
   }
+
+  // começou o turno: o guarda larga o que fazia por rotina (descanso, lazer) e vai para o lado do rei
+  const rotineira = npc.task && !npc.task.fromPlan && npc.task.phase !== 'waiting';
+  if (rotineira && npc.task!.action.tipo !== 'escoltar' && npc.task!.action.tipo !== 'comer' && onDuty(world, npc)) npc.task = null;
 
   if (!npc.task) {
     let next = npc.mind?.plan.shift();

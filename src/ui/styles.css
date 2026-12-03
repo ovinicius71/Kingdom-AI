@@ -137,8 +137,10 @@ button:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
 .kg-alerts { list-style: none; padding: 0; margin: 8px 0; }
 .kg-alerts li { padding: 4px 8px; margin: 3px 0; border-left: 3px solid var(--danger); background: rgba(154, 52, 52, 0.15); font-size: 14px; }
 .kg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.kg-row[hidden] { display: none; }
 .kg-row > span { min-width: 110px; color: var(--vellum-dim); }
 .kg-row select, .kg-row input { font: inherit; background: var(--oak-2); color: var(--vellum); border: 1px solid #3a4560; padding: 3px 6px; max-width: 170px; }
+.kg-row input[data-role="g-dia"], .kg-row input[data-role="g-noite"], .kg-row input[data-role="recrutas"] { width: 3.5em; }
 .kg-row input { width: 80px; }
 .kg-feedback { min-height: 1.4em; font-size: 14px; color: #cfe3b8; }
 .kg-feedback.kg-error { color: #ffb4a3; }
