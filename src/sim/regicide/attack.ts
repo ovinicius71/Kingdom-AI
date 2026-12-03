@@ -7,15 +7,10 @@ import { withRng } from '../rng';
 import { isResting } from '../routine';
 import { proclaim } from '../royal';
 import type { Npc, NpcId, World } from '../types';
-import { ESCOLTA_RAIO, isGuard } from './guard';
+import { ESCOLTA_RAIO, isBodyguard, isGuard } from './guard';
 
 /** Chance de o agressor barrado ser preso (senão morre na luta). */
 export const PRESO_CHANCE = 0.7;
-
-/** Guarda-costas do rei (cargo; ver Task 4). */
-export function isBodyguard(world: World, n: Npc): boolean {
-  return (world.economy.cargos as Record<string, NpcId | null>).guarda_costas === n.id;
-}
 
 /** Membro de conspiração contra o rei, contratante ou contratado para matá-lo. */
 export function isAccomplice(world: World, npcId: NpcId): boolean {

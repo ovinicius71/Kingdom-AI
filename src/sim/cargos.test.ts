@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 
 test('cargos iniciais', () => {
-  expect(w.economy.cargos).toEqual({ tesoureiro: 'aldric', lider_camponeses: 'campones', chanceler: 'chanceler', mestre_obras: 'mestre_obras', capitao: 'capitao_guarda', espiao: 'espia_mor' });
+  expect(w.economy.cargos).toEqual({ tesoureiro: 'aldric', lider_camponeses: 'campones', chanceler: 'chanceler', mestre_obras: 'mestre_obras', capitao: 'capitao_guarda', espiao: 'espia_mor', guarda_costas: null });
   expect(cargosOf(w, 'aldric')).toEqual(['tesoureiro']);
   expect(Object.values(w.npcs).every((n) => n.status === 'livre')).toBe(true);
 });

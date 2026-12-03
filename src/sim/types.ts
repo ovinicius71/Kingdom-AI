@@ -99,6 +99,9 @@ export interface Npc {
   lastFailedMealMin?: number;
   /** Última vez que pediu audiência (min de jogo). */
   lastAudienceMin?: number;
+  /** Casa e ofício de antes de virar guarda-costas (voltam quando deixa o cargo). */
+  prevHome?: LocationId;
+  prevWorkplace?: LocationId;
 }
 
 export type Visibility = 'publico' | 'discreto' | 'secreto';

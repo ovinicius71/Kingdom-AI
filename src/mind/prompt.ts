@@ -64,6 +64,7 @@ export function buildThinkMessages(world: World, npc: Npc): ChatMessage[] {
     `- Como está: ${fomeText(npc.needs.fome)}, ${energiaText(npc.needs.energia)}`,
     `- Seu ouro: ${npc.purse}`,
     ...(cargosOf(world, npc.id).length ? [`- Seus cargos: ${cargosOf(world, npc.id).map((c) => CARGO_NAMES[c]).join(', ')}`] : []),
+    ...(world.economy.cargos.guarda_costas === npc.id ? ['- Seu dever: ficar ao lado do rei e protegê-lo (de dia o acompanha; à noite dorme perto dele).'] : []),
     ...(npc.status === 'preso' ? ['- Você está PRESO na prisão do castelo.'] : []),
     `- Fazendo agora: ${npc.task ? describeAction(world, npc.task.action) : 'nada'}`,
   ];

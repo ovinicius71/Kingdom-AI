@@ -15,7 +15,7 @@ export interface Farm {
 }
 
 export type TaxLevel = 'baixo' | 'medio' | 'alto';
-export type Cargo = 'tesoureiro' | 'lider_camponeses' | 'chanceler' | 'mestre_obras' | 'capitao' | 'espiao';
+export type Cargo = 'tesoureiro' | 'lider_camponeses' | 'chanceler' | 'mestre_obras' | 'capitao' | 'espiao' | 'guarda_costas';
 export type UnrestStage = 'calmo' | 'agitacao' | 'protesto' | 'revolta';
 export type BuildingId = 'celeiro' | 'moinho' | 'deposito';
 

@@ -61,7 +61,26 @@ function removeFromCargos(world: World, id: NpcId): void {
 /** Muda o ocupante do cargo. Um tesoureiro novo não herda o desvio de impostos do anterior. */
 function setCargo(world: World, cargo: Cargo, id: NpcId | null): void {
   if (cargo === 'tesoureiro' && world.economy.cargos.tesoureiro !== id) world.economy.taxSkimPct = 0;
+  if (cargo === 'guarda_costas' && world.economy.cargos.guarda_costas !== id) moveBodyguard(world, world.economy.cargos.guarda_costas, id);
   world.economy.cargos[cargo] = id;
+}
+
+/** O guarda-costas mora e trabalha na Sala do Trono; quem deixa o posto volta à casa e ao ofício de antes. */
+function moveBodyguard(world: World, oldId: NpcId | null, newId: NpcId | null): void {
+  const old = oldId ? world.npcs[oldId] : undefined;
+  if (old?.prevHome) {
+    old.home = old.prevHome;
+    old.workplace = old.prevWorkplace ?? old.workplace;
+    delete old.prevHome;
+    delete old.prevWorkplace;
+  }
+  const nw = newId ? world.npcs[newId] : undefined;
+  if (nw) {
+    nw.prevHome = nw.home;
+    nw.prevWorkplace = nw.workplace;
+    nw.home = 'sala_do_trono';
+    nw.workplace = 'sala_do_trono';
+  }
 }
 
 function loseCargo(world: World, npc: Npc, cargo: Cargo): void {

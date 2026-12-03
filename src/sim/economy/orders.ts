@@ -17,6 +17,7 @@ export const CARGO_NAMES: Record<Cargo, string> = {
   mestre_obras: 'mestre de obras',
   capitao: 'capitão da guarda',
   espiao: 'espião-mor',
+  guarda_costas: 'guarda-costas do rei',
 };
 
 /** Qual cargo executa cada tipo de decreto. */

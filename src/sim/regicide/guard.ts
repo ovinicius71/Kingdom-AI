@@ -1,5 +1,6 @@
 import { hourOfDay } from '../clock';
-import type { Npc, World } from '../types';
+import type { LocationId, Npc, World } from '../types';
+import { kingLocationId } from './king';
 
 export type Turno = 'dia' | 'noite';
 
@@ -17,9 +18,27 @@ export function shiftNow(world: World): Turno {
   return h >= 6 && h < 18 ? 'dia' : 'noite';
 }
 
-/** De serviço ao lado do rei agora (escalado no turno da hora, livre, com rei no trono). */
+export function isBodyguard(world: World, n: Npc): boolean {
+  return world.economy.cargos.guarda_costas === n.id;
+}
+
+export function bodyguardOf(world: World): Npc | null {
+  const id = world.economy.cargos.guarda_costas;
+  return id ? (world.npcs[id] ?? null) : null;
+}
+
+/** Onde o guarda-costas dorme: perto do rei (no castelo, ou onde o rei estiver). */
+export function bodyguardBed(world: World): LocationId {
+  return kingLocationId(world) ?? 'sala_do_trono';
+}
+
+/**
+ * De serviço ao lado do rei agora: escalado no turno da hora, ou o guarda-costas de dia
+ * (à noite ele dorme perto do rei). Precisa estar livre e o rei vivo no trono.
+ */
 export function onDuty(world: World, npc: Npc): boolean {
   if (!npc.alive || npc.status !== 'livre' || !world.king.alive || world.king.deposedBy) return false;
+  if (isBodyguard(world, npc) && shiftNow(world) === 'dia') return true;
   const t = world.economy.escala[npc.id];
   return t !== undefined && t === shiftNow(world);
 }
