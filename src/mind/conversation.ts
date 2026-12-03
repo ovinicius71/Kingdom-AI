@@ -7,6 +7,7 @@ import { emitEvent } from '../sim/events';
 import { addMemory, selectRelevantMemories } from '../sim/memory';
 import { adjustRelation, describeRelation, getRelation } from '../sim/relations';
 import type { Npc, PendingConversation, World } from '../sim/types';
+import { applyProposal, type PropostaResposta } from '../sim/regicide/plots';
 import { extractJson } from './parse';
 
 export const MAX_CONVERSATION_DELTA = 15;
@@ -15,7 +16,13 @@ export const FALA_MS = 3000;
 const MEMORIES_PER_SIDE = 8;
 
 export interface SideOutcome { afinidade: number; confianca: number; memoria: string; compartilhou: string[] }
-export interface ConversationOutcome { falas: { quem: 'a' | 'b'; texto: string }[]; resultado: { a: SideOutcome; b: SideOutcome }; resumo: string }
+export interface ConversationOutcome {
+  falas: { quem: 'a' | 'b'; texto: string }[];
+  resultado: { a: SideOutcome; b: SideOutcome };
+  resumo: string;
+  /** Só em propostas contra o rei: a decisão de B. */
+  resposta_b?: PropostaResposta;
+}
 
 const Side = z.object({
   afinidade: z.coerce.number().catch(0),
@@ -28,6 +35,7 @@ const Outcome = z.object({
   falas: z.array(z.object({ quem: z.enum(['a', 'b']), texto: z.string() })).min(1),
   resultado: z.object({ a: Side, b: Side }),
   resumo: z.string().default(''),
+  resposta_b: z.enum(['aceitou', 'recusou', 'fingiu_aceitar']).optional().catch(undefined),
 });
 
 function profile(world: World, me: Npc, other: Npc): string[] {
@@ -56,8 +64,15 @@ export function buildConversationMessages(world: World, conv: PendingConversatio
     `Escreva de 2 a ${MAX_FALAS} falas, alternando, começando por A.`,
     'Responda APENAS com JSON.',
   ].join('\n');
+  const proposta = conv.proposta
+    ? [
+        `## Objetivo secreto de A: ${conv.objetivo}`,
+        'É uma traição contra o rei. B decide pela própria personalidade, lealdade e interesses: aceitar, recusar ou fingir que aceita (para delatar depois).',
+        '',
+      ]
+    : [`## Objetivo de A: ${conv.objetivo || 'conversar'}`];
   const user = [
-    `## Objetivo de A: ${conv.objetivo || 'conversar'}`,
+    ...proposta,
     '',
     '## Pessoa A',
     ...profile(world, a, b),
@@ -71,7 +86,7 @@ export function buildConversationMessages(world: World, conv: PendingConversatio
     '   "a": {"afinidade": <mudança de -15 a 15 no que A sente por B>, "confianca": <-15 a 15>, "memoria": "o que A vai lembrar desta conversa", "compartilhou": ["ids das memórias de A que A contou para B"]},',
     '   "b": {"afinidade": <-15 a 15>, "confianca": <-15 a 15>, "memoria": "o que B vai lembrar", "compartilhou": ["ids das memórias de B que B contou para A"]}',
     ' },',
-    ' "resumo": "uma frase resumindo a conversa"}',
+    conv.proposta ? ' "resumo": "uma frase resumindo a conversa",\n "resposta_b": "aceitou|recusou|fingiu_aceitar"}' : ' "resumo": "uma frase resumindo a conversa"}',
   ].join('\n');
   return [
     { role: 'system', content: system },
@@ -91,7 +106,7 @@ const clampDelta = (v: number) => Math.max(-MAX_CONVERSATION_DELTA, Math.min(MAX
 
 function releaseTask(n: Npc | undefined, partnerId: string): void {
   const t = n?.task;
-  if (t && t.phase === 'waiting' && t.action.tipo === 'conversar_com' && t.action.params.alvo === partnerId) n!.task = null;
+  if (t && t.phase === 'waiting' && t.action.params.alvo === partnerId) n!.task = null;
 }
 
 function removePending(world: World, conv: PendingConversation): void {
@@ -125,6 +140,7 @@ export function applyConversation(world: World, conv: PendingConversation, o: Co
   o.falas.forEach((f, i) => {
     world.bubbles.push({ npcId: f.quem === 'a' ? a.id : b.id, text: f.texto, fromSimMs: start + i * FALA_MS, untilSimMs: start + (i + 1) * FALA_MS });
   });
+  if (conv.proposta) applyProposal(world, conv, o.resposta_b ?? 'recusou');
   if (a && b) {
     emitEvent(world, { kind: 'conversa', actorId: a.id, targetId: b.id, pos: { ...a.pos }, visibility: 'discreto', importance: 3, description: `${a.name} conversou com ${b.name}` });
   }

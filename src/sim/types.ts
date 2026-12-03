@@ -120,7 +120,15 @@ export interface WorldEvent {
   notified?: NpcId[];
 }
 
-export interface PendingConversation { id: string; aId: NpcId; bId: NpcId; objetivo: string; startedAtSimMs: number }
+export interface PendingConversation {
+  id: string;
+  aId: NpcId;
+  bId: NpcId;
+  objetivo: string;
+  startedAtSimMs: number;
+  /** Proposta secreta contra o rei (a IA da conversa decide a resposta de B). */
+  proposta?: { tipo: 'conspiracao' | 'contrato'; valor?: number };
+}
 
 /** Balão de fala; aparece de `fromSimMs` (padrão: já) até `untilSimMs`. */
 export interface SpeechBubble { npcId: NpcId; text: string; untilSimMs: number; fromSimMs?: number }

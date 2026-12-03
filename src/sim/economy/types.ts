@@ -78,7 +78,7 @@ export interface Order {
 
 export interface Alert { timeMin: number; text: string }
 
-export interface ScheduledEvent { atMin: number; kind: 'encontrado_morto'; npcId: NpcId }
+export interface ScheduledEvent { atMin: number; kind: 'encontrado_morto' | 'ataque_contratado' | 'veneno_contratado'; npcId: NpcId }
 
 export interface EconomyState {
   food: number;

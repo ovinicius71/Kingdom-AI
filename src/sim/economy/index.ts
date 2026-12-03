@@ -1,5 +1,6 @@
 import { gameMinutes } from '../clock';
 import { emitEvent } from '../events';
+import { handleScheduledPlot } from '../regicide/plots';
 import type { World } from '../types';
 import { hourlyAudiences } from '../audiences';
 import { hourlyBuildings } from './buildings';
@@ -57,6 +58,7 @@ function hourlyScheduled(world: World): void {
   if (!due.length) return;
   eco.scheduled = eco.scheduled.filter((s) => s.atMin > now);
   for (const s of due) {
+    if (handleScheduledPlot(world, s)) continue;
     const n = world.npcs[s.npcId];
     if (!n) continue;
     emitEvent(world, { kind: 'encontrado_morto', actorId: n.id, pos: { ...n.pos }, visibility: 'publico', importance: 8, description: `${n.name} foi encontrado morto` });

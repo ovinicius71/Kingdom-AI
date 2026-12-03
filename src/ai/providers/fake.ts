@@ -16,6 +16,9 @@ export function defaultFakeResponder(messages: ChatMessage[]): string {
         b: { afinidade: 2, confianca: 1, memoria: '(falso) Conversamos um pouco.', compartilhou: [] },
       },
       resumo: '(falso) Uma conversa amigável.',
+      ...(messages.some((m) => m.content.includes('"resposta_b"'))
+        ? { resposta_b: ((r) => (r < 0.5 ? 'recusou' : r < 0.8 ? 'aceitou' : 'fingiu_aceitar'))(Math.random()) }
+        : {}),
     });
   }
   if (system.includes('MODO: chat')) {

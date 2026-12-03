@@ -8,7 +8,7 @@ import { withRng } from '../rng';
 import { hasRegicideMotive, resolveAttack } from '../regicide/attack';
 import { onDuty } from '../regicide/guard';
 import { isNight } from '../routine';
-import type { Npc, NpcId, Vec2, Visibility, World } from '../types';
+import type { Npc, NpcId, PendingConversation, Vec2, Visibility, World } from '../types';
 
 export type ParamKind = 'npc' | 'location' | 'gold' | 'text';
 
@@ -195,34 +195,63 @@ const socialDefs: ActionDef[] = [
     durationMs: 0,
     routine: false,
     destination: toTarget,
-    available: (world, actor) => actor.lastConversationSimMs === undefined || world.clock.simMs - actor.lastConversationSimMs >= CONVERSATION_COOLDOWN_MS,
-    execute: (world, actor, params) => {
-      const target = world.npcs[String(params.alvo)];
-      if (!target?.alive || !actor.task) return;
-      if (target.task?.phase === 'waiting') return; // já está em outra conversa
-      if (target.task?.fromPlan && target.mind) target.mind.plan.unshift(target.task.action);
-      world.pendingConversations.push({
-        id: `c${world.nextId++}`,
-        aId: actor.id,
-        bId: target.id,
-        objetivo: String(params.objetivo ?? ''),
-        startedAtSimMs: world.clock.simMs,
-      });
-      actor.lastConversationSimMs = world.clock.simMs;
-      target.lastConversationSimMs = world.clock.simMs;
-      actor.task.phase = 'waiting';
-      actor.task.elapsedMs = 0;
-      target.task = {
-        action: { tipo: 'conversar_com', params: { alvo: actor.id, objetivo: '' } },
-        fromPlan: false,
-        phase: 'waiting',
-        target: { ...actor.pos },
-        remainingMs: 0,
-        elapsedMs: 0,
-      };
+    available: (world, actor) => canTalk(world, actor),
+    execute: (world, actor, params) => openConversation(world, actor, String(params.alvo), String(params.objetivo ?? '')),
+  },
+  {
+    tipo: 'conspirar_com',
+    descricao: 'chamar alguém em segredo para se juntar a você e derrubar o rei (traição: a pessoa pode recusar e te delatar)',
+    params: [ALVO],
+    durationMs: 0,
+    routine: false,
+    destination: toTarget,
+    available: (w, a) => canTalk(w, a) && w.king.alive && !w.king.deposedBy && hasRegicideMotive(w, a),
+    execute: (w, a, p) => {
+      const t = w.npcs[String(p.alvo)];
+      if (t) openConversation(w, a, t.id, `chamar ${t.name} para se juntar a você e derrubar o rei`, { tipo: 'conspiracao' });
+    },
+  },
+  {
+    tipo: 'contratar_assassino',
+    descricao: 'oferecer ouro em segredo para alguém matar o rei (metade na hora, o resto depois)',
+    params: [ALVO, { name: 'valor', kind: 'gold', required: true, descricao: 'quanto ouro oferecer no total' }],
+    durationMs: 0,
+    routine: false,
+    destination: toTarget,
+    available: (w, a) => canTalk(w, a) && w.king.alive && !w.king.deposedBy && hasRegicideMotive(w, a),
+    validate: (_w, a, p) => (a.purse >= Math.ceil(Number(p.valor) / 2) ? null : `você precisa de ${Math.ceil(Number(p.valor) / 2)} de ouro para pagar a metade`),
+    execute: (w, a, p) => {
+      const t = w.npcs[String(p.alvo)];
+      const valor = Number(p.valor);
+      if (t) openConversation(w, a, t.id, `pagar ${valor} de ouro para ${t.name} matar o rei`, { tipo: 'contrato', valor });
     },
   },
 ];
+
+function canTalk(world: World, actor: Npc): boolean {
+  return actor.lastConversationSimMs === undefined || world.clock.simMs - actor.lastConversationSimMs >= CONVERSATION_COOLDOWN_MS;
+}
+
+/** Abre uma conversa entre o ator (que fica esperando) e o alvo, que para o que fazia. */
+function openConversation(world: World, actor: Npc, targetId: NpcId, objetivo: string, proposta?: PendingConversation['proposta']): void {
+  const target = world.npcs[targetId];
+  if (!target?.alive || !actor.task) return;
+  if (target.task?.phase === 'waiting') return; // já está em outra conversa
+  if (target.task?.fromPlan && target.mind) target.mind.plan.unshift(target.task.action);
+  world.pendingConversations.push({ id: `c${world.nextId++}`, aId: actor.id, bId: target.id, objetivo, startedAtSimMs: world.clock.simMs, ...(proposta ? { proposta } : {}) });
+  actor.lastConversationSimMs = world.clock.simMs;
+  target.lastConversationSimMs = world.clock.simMs;
+  actor.task.phase = 'waiting';
+  actor.task.elapsedMs = 0;
+  target.task = {
+    action: { tipo: 'conversar_com', params: { alvo: actor.id, objetivo: '' } },
+    fromPlan: false,
+    phase: 'waiting',
+    target: { ...actor.pos },
+    remainingMs: 0,
+    elapsedMs: 0,
+  };
+}
 
 const assassinar: ActionDef = {
   tipo: 'assassinar',
