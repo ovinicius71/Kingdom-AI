@@ -1,3 +1,4 @@
+import { onLeaveKingdom } from '../family/couples';
 import { presenceFactor } from '../regicide/presence';
 import { gameMinutes } from '../clock';
 import { emitEvent, witnessesOf } from '../events';
@@ -58,6 +59,7 @@ export function checkStarvation(world: World, npc: Npc): void {
   npc.starvingSinceMin ??= now;
   if (now - npc.starvingSinceMin < STARVATION_DEATH_MIN) return;
   npc.alive = false;
+  onLeaveKingdom(world, npc);
   npc.task = null;
   const ev = emitEvent(world, {
     kind: 'morte_fome',

@@ -125,6 +125,7 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
     contracts: [],
     couples,
     affairs: [],
+    arrangements: [],
   };
 }
 

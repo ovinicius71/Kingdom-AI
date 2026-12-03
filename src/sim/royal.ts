@@ -4,6 +4,7 @@ import { spend } from './economy/treasury';
 import type { Cargo } from './economy/types';
 import { emitEvent, witnessesOf } from './events';
 import { promoteToMind } from './promotion';
+import { onLeaveKingdom } from './family/couples';
 import { isGuard, onDuty, type Turno } from './regicide/guard';
 import { addMemory } from './memory';
 import { adjustRelation } from './relations';
@@ -141,6 +142,7 @@ export function release(world: World, npcId: NpcId): RoyalResult {
 
 function removeFromKingdom(world: World, n: Npc, status: 'exilado' | 'executado'): void {
   n.alive = false;
+  onLeaveKingdom(world, n);
   n.status = status;
   n.task = null;
   if (n.mind) n.mind.plan = [];

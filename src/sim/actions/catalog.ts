@@ -10,6 +10,9 @@ import { hasCastleAccess, tryCoup, tryPoison } from '../regicide/coup';
 import { kingInCastle } from '../regicide/king';
 import { conspiracyOf } from '../regicide/plots';
 import { onDuty } from '../regicide/guard';
+import { onLeaveKingdom, coupleOf, partnerId, separate, spouseOf } from '../family/couples';
+import { canRomance } from '../family/people';
+import { canAskAffair, canAskDating, canAskMarriage } from '../family/romance';
 import { isNight } from '../routine';
 import type { Npc, NpcId, PendingConversation, Vec2, Visibility, World } from '../types';
 
@@ -232,6 +235,71 @@ const socialDefs: ActionDef[] = [
   },
 ];
 
+const loveDefs: ActionDef[] = [
+  {
+    tipo: 'pedir_namoro',
+    descricao: 'pedir alguém em namoro (a pessoa pode aceitar, recusar ou fingir)',
+    params: [ALVO],
+    durationMs: 0,
+    routine: false,
+    destination: toTarget,
+    available: (w, a) => canTalk(w, a) && canRomance(a) && !coupleOf(w, a.id) && Object.values(w.npcs).some((t) => canAskDating(w, a, t)),
+    validate: (w, a, p) => (canAskDating(w, a, w.npcs[String(p.alvo)]) ? null : 'vocês não estão livres ou não há atração suficiente'),
+    execute: (w, a, p) => {
+      const t = w.npcs[String(p.alvo)];
+      if (t) openConversation(w, a, t.id, `pedir ${t.name} em namoro`, { tipo: 'namoro' });
+    },
+  },
+  {
+    tipo: 'pedir_em_casamento',
+    descricao: 'pedir em casamento quem você namora',
+    params: [ALVO],
+    durationMs: 0,
+    routine: false,
+    destination: toTarget,
+    available: (w, a) => {
+      const c = coupleOf(w, a.id);
+      return canTalk(w, a) && !!c && canAskMarriage(w, a, w.npcs[partnerId(c, a.id)]);
+    },
+    validate: (w, a, p) => (canAskMarriage(w, a, w.npcs[String(p.alvo)]) ? null : 'só dá para pedir em casamento quem você namora há pelo menos um dia'),
+    execute: (w, a, p) => {
+      const t = w.npcs[String(p.alvo)];
+      if (t) openConversation(w, a, t.id, `pedir ${t.name} em casamento`, { tipo: 'casamento' });
+    },
+  },
+  {
+    tipo: 'terminar',
+    descricao: 'terminar o namoro ou separar-se do cônjuge',
+    params: [ALVO],
+    durationMs: 1000,
+    routine: false,
+    destination: () => null,
+    available: (w, a) => !!coupleOf(w, a.id),
+    validate: (w, a, p) => {
+      const c = coupleOf(w, a.id);
+      return c && partnerId(c, a.id) === String(p.alvo) ? null : 'você não tem esse par';
+    },
+    execute: (w, a) => {
+      const c = coupleOf(w, a.id);
+      if (c) separate(w, c, a.id);
+    },
+  },
+  {
+    tipo: 'ter_um_caso',
+    descricao: 'propor um caso escondido a alguém (traição; se o cônjuge descobrir, vem o ciúme)',
+    params: [ALVO],
+    durationMs: 0,
+    routine: false,
+    destination: toTarget,
+    available: (w, a) => canTalk(w, a) && !!spouseOf(w, a.id) && Object.values(w.npcs).some((t) => canAskAffair(w, a, t)),
+    validate: (w, a, p) => (canAskAffair(w, a, w.npcs[String(p.alvo)]) ? null : 'não há atração suficiente (ou é o seu cônjuge)'),
+    execute: (w, a, p) => {
+      const t = w.npcs[String(p.alvo)];
+      if (t) openConversation(w, a, t.id, `propor um caso escondido a ${t.name}`, { tipo: 'caso' });
+    },
+  },
+];
+
 function canTalk(world: World, actor: Npc): boolean {
   return actor.lastConversationSimMs === undefined || world.clock.simMs - actor.lastConversationSimMs >= CONVERSATION_COOLDOWN_MS;
 }
@@ -270,6 +338,7 @@ const assassinar: ActionDef = {
     const t = w.npcs[String(p.alvo)];
     if (!t?.alive) return;
     t.alive = false;
+    onLeaveKingdom(w, t);
     t.task = null;
     emitEvent(w, { kind: 'assassinato', actorId: a.id, targetId: t.id, pos: { ...t.pos }, visibility: 'discreto', importance: 10, description: `${a.name} matou ${t.name}` });
     w.economy.scheduled.push({ atMin: gameMinutes(w.clock) + 60, kind: 'encontrado_morto', npcId: t.id });
@@ -333,4 +402,4 @@ const tentarGolpe: ActionDef = {
   },
 };
 
-export const ACTIONS: Record<string, ActionDef> = Object.fromEntries([...routineDefs, ...socialDefs, assassinar, pedirAudiencia, atacarRei, envenenarRei, tentarGolpe].map((d) => [d.tipo, d]));
+export const ACTIONS: Record<string, ActionDef> = Object.fromEntries([...routineDefs, ...socialDefs, ...loveDefs, assassinar, pedirAudiencia, atacarRei, envenenarRei, tentarGolpe].map((d) => [d.tipo, d]));

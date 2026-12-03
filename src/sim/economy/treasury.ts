@@ -1,3 +1,4 @@
+import { onLeaveKingdom } from '../family/couples';
 import { gameMinutes } from '../clock';
 import { emitEvent } from '../events';
 import type { Npc, World } from '../types';
@@ -92,6 +93,7 @@ export function payGuard(world: World): void {
     s.lealdadeRei = loyalty - 15;
     if (s.lealdadeRei < DESERT_BELOW) {
       s.alive = false;
+      onLeaveKingdom(world, s);
       s.task = null;
       emitEvent(world, { kind: 'desercao', actorId: s.id, pos: { ...s.pos }, visibility: 'publico', importance: 6, description: `${s.name} desertou da guarda` });
     }

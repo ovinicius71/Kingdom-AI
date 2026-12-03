@@ -5,6 +5,7 @@ import { emitEvent } from '../events';
 import { addMemory } from '../memory';
 import type { Contract, Conspiracy, Npc, NpcId, PendingConversation, World } from '../types';
 import { kingInCastle } from './king';
+import { applyLoveProposal, LOVE_TIPOS } from '../family/romance';
 
 export type PropostaResposta = 'aceitou' | 'recusou' | 'fingiu_aceitar';
 
@@ -70,6 +71,7 @@ export function applyProposal(world: World, conv: PendingConversation, resposta:
   const b = world.npcs[conv.bId];
   const p = conv.proposta;
   if (!a?.alive || !b?.alive || !p) return;
+  if (LOVE_TIPOS.includes(p.tipo)) return applyLoveProposal(world, conv, resposta);
   const pos = { ...a.pos };
   const now = gameMinutes(world.clock);
   if (resposta === 'aceitou') {

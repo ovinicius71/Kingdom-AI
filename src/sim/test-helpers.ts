@@ -54,5 +54,6 @@ export function mkWorld(npcs: Npc[]): World {
     contracts: [],
     couples: [],
     affairs: [],
+    arrangements: [],
   };
 }

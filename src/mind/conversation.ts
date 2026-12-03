@@ -68,21 +68,31 @@ export function buildConversationMessages(world: World, conv: PendingConversatio
     `Escreva de 2 a ${MAX_FALAS} falas, alternando, começando por A.`,
     'Responda APENAS com JSON.',
   ].join('\n');
-  const proposta = conv.proposta
-    ? [
-        `## Objetivo secreto de A: ${conv.objetivo}`,
-        'É uma traição contra o rei. B decide pela própria personalidade, lealdade e interesses: aceitar, recusar ou fingir que aceita (para delatar depois).',
-        '',
-      ]
-    : [`## Objetivo de A: ${conv.objetivo || 'conversar'}`];
+  const tipo = conv.proposta?.tipo;
+  const proposta =
+    tipo === 'conspiracao' || tipo === 'contrato'
+      ? [
+          `## Objetivo secreto de A: ${conv.objetivo}`,
+          'É uma traição contra o rei. B decide pela própria personalidade, lealdade e interesses: aceitar, recusar ou fingir que aceita (para delatar depois).',
+          '',
+        ]
+      : tipo === 'caso'
+        ? [
+            `## Objetivo secreto de A: ${conv.objetivo}`,
+            'A é casado(a) e propõe um caso escondido. B decide pelo que sente e pelos próprios interesses: aceitar, recusar ou fingir que aceita (por interesse).',
+            '',
+          ]
+        : tipo
+          ? [`## Objetivo de A: ${conv.objetivo}`, 'B decide pelo que sente de verdade: aceitar, recusar ou fingir que aceita (por interesse: dinheiro, posição, proteção).', '']
+          : [`## Objetivo de A: ${conv.objetivo || 'conversar'}`];
   const user = [
     ...proposta,
     '',
     '## Pessoa A',
-    ...profile(world, a, b, !!conv.proposta),
+    ...profile(world, a, b, tipo === 'conspiracao' || tipo === 'contrato'),
     '',
     '## Pessoa B',
-    ...profile(world, b, a, !!conv.proposta),
+    ...profile(world, b, a, tipo === 'conspiracao' || tipo === 'contrato'),
     '',
     '## Formato',
     '{"falas": [{"quem": "a", "texto": "..."}, {"quem": "b", "texto": "..."}],',

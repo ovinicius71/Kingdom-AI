@@ -8,6 +8,7 @@ import { isResting } from '../routine';
 import { proclaim } from '../royal';
 import type { Npc, NpcId, World } from '../types';
 import { ESCOLTA_RAIO, isBodyguard, isGuard } from './guard';
+import { onLeaveKingdom } from '../family/couples';
 
 /** Chance de o agressor barrado ser preso (senão morre na luta). */
 export const PRESO_CHANCE = 0.7;
@@ -64,6 +65,7 @@ export function heirOf(world: World): string {
 /** Morre na luta: sai dos cargos e da escala. */
 function dieInFight(world: World, n: Npc): void {
   n.alive = false;
+  onLeaveKingdom(world, n);
   n.task = null;
   if (n.mind) n.mind.plan = [];
   for (const c of cargosOf(world, n.id)) world.economy.cargos[c] = null;

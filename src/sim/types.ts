@@ -144,7 +144,7 @@ export interface PendingConversation {
   objetivo: string;
   startedAtSimMs: number;
   /** Proposta secreta contra o rei (a IA da conversa decide a resposta de B). */
-  proposta?: { tipo: 'conspiracao' | 'contrato'; valor?: number };
+  proposta?: { tipo: 'conspiracao' | 'contrato' | 'namoro' | 'casamento' | 'caso'; valor?: number };
 }
 
 /** Balão de fala; aparece de `fromSimMs` (padrão: já) até `untilSimMs`. */
@@ -180,6 +180,17 @@ export interface World {
   couples: Couple[];
   /** Casos secretos (traição; só o observador vê). */
   affairs: Affair[];
+  /** Casamentos arranjados pelo rei, esperando as respostas. */
+  arrangements: Arrangement[];
+}
+
+export interface Arrangement {
+  id: string;
+  aId: NpcId;
+  bId: NpcId;
+  respostas: Partial<Record<NpcId, boolean>>;
+  criadoMin: number;
+  status: 'pendente' | 'feito' | 'recusado' | 'cancelado';
 }
 
 export interface Couple {
