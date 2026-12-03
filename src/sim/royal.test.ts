@@ -26,7 +26,7 @@ test('nomear Severino tesoureiro: Aldric perde o cargo, decretos vão para Sever
   expect(getRelation(w.npcs.nobre_ambicioso, 'rei').afinidade).toBe(sevBefore + 10);
   const r = issueDecree(w, { kind: 'impostos', level: 'alto' });
   expect(r.ok && r.order.responsibleId).toBe('nobre_ambicioso');
-  expect(w.events.at(-1)).toMatchObject({ kind: 'nomeacao', actorId: 'rei', visibility: 'publico', importance: 6 });
+  expect(w.events.find((e) => e.kind === 'nomeacao')).toMatchObject({ kind: 'nomeacao', actorId: 'rei', visibility: 'publico', importance: 6 });
 });
 
 test('demitir deixa o cargo vago e o chanceler assume', () => {

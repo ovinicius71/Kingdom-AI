@@ -10,9 +10,9 @@ import { describeRelation, getRelation } from '../sim/relations';
 import type { Npc, World } from '../sim/types';
 import { extractJson } from './parse';
 
-const STAGE_TEXT = { calmo: 'calmo', agitacao: 'agitado', protesto: 'em protesto', revolta: 'em revolta' } as const;
+export const STAGE_TEXT = { calmo: 'calmo', agitacao: 'agitado', protesto: 'em protesto', revolta: 'em revolta' } as const;
 
-function foodText(food: number, alive: number): string {
+export function foodText(food: number, alive: number): string {
   const days = alive ? food / alive : 0;
   if (days < 2) return 'quase acabando';
   if (days < 6) return 'pouca';

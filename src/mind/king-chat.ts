@@ -1,3 +1,4 @@
+import { kingdomLines } from './prompt';
 import { z } from 'zod';
 import type { ChatMessage } from '../ai/types';
 import { resolveNpc } from '../sim/actions/execute';
@@ -39,6 +40,9 @@ export function buildKingChatMessages(world: World, npc: Npc, kingText: string):
   const history = (world.kingChats[npc.id] ?? []).slice(-CHAT_HISTORY_TO_LLM).map((l) => `${l.from === 'rei' ? 'Rei' : 'Você'}: ${l.text}`);
 
   const user = [
+    '## O reino agora (o que todo morador sabe)',
+    ...kingdomLines(world),
+    '',
     '## O que você sente pelo rei',
     describeRelation(getRelation(npc, 'rei')),
     '',

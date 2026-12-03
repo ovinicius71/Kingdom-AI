@@ -8,7 +8,7 @@ import { seasonOf } from './calendar';
 import { crisisActive } from './crises';
 import { repress } from './satisfaction';
 import { pocket, spend } from './treasury';
-import { appoint } from '../royal';
+import { appoint, proclaim } from '../royal';
 import { buildShifts, enlist, recruitable } from '../regicide/guard-orders';
 import type { Cargo, Decree, DecreeKind, Order, OrderMode, TaxLevel } from './types';
 
@@ -102,6 +102,9 @@ export function describeDecree(d: Decree): string {
 }
 
 /** Erro em pt-BR se o rei (com o que ele sabe) não pode pagar ou fazer isto; senão null. */
+/** Decretos anunciados ao reino (investigar e as ordens internas da guarda ficam em segredo). */
+export const PUBLIC_DECREES: DecreeKind[] = ['impostos', 'cultura', 'racionamento', 'comprar_comida', 'construir', 'reprimir', 'banquete', 'recrutar'];
+
 /** Kinds em que um decreto novo substitui o anterior ainda sem resposta. */
 const SUPERSEDES: DecreeKind[] = ['impostos', 'racionamento', 'cultura', 'organizar_guarda'];
 
@@ -183,6 +186,7 @@ export function issueDecree(world: World, d: Decree): { ok: true; order: Order }
   eco.orders.push(order);
   if (eco.orders.length > MAX_ORDERS) eco.orders.splice(0, eco.orders.length - MAX_ORDERS);
   if (!resp) addAlert(world, `Ninguém para executar: ${describeDecree(d)}`);
+  if (PUBLIC_DECREES.includes(d.kind)) proclaim(world, 'decreto', `O rei decretou: ${describeDecree(d)}`, 5);
   return { ok: true, order };
 }
 

@@ -277,7 +277,8 @@ const assassinar: ActionDef = {
 
 const pedirAudiencia: ActionDef = {
   tipo: 'pedir_audiencia',
-  descricao: 'pedir uma audiência ao rei (para pedir, reclamar, avisar, delatar ou pedir clemência)',
+  descricao:
+    'pedir uma audiência ao rei (para pedir, reclamar, avisar, delatar ou pedir clemência); em "motivo" escreva o que você diz ao rei ao chegar, em primeira pessoa e falando com ele (ex.: "Majestade, venho saber por que prenderam o Barão Aldric"), não uma anotação para si',
   params: [{ name: 'motivo', kind: 'text', required: true, descricao: 'o que você quer falar com o rei' }],
   durationMs: 1000,
   routine: false,

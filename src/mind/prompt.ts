@@ -7,6 +7,10 @@ import { distance, locationAt, VISION_RADIUS } from '../sim/map';
 import { selectRelevantMemories } from '../sim/memory';
 import { describeRelation, getRelation } from '../sim/relations';
 import type { Npc, PlannedAction, World } from '../sim/types';
+import { BUILDINGS } from '../sim/economy/buildings';
+import { daysUntilWinter, formatSeason } from '../sim/economy/calendar';
+import { describeDecree, PUBLIC_DECREES } from '../sim/economy/orders';
+import { foodText, STAGE_TEXT } from './order-decision';
 
 export const KNOWN_PEOPLE = 8;
 
@@ -36,6 +40,31 @@ const intensity = (npc: Npc, id: string) => {
   const r = getRelation(npc, id);
   return Math.abs(r.afinidade) + r.romance + r.medo;
 };
+
+const TAX_TEXT = { baixo: 'baixos', medio: 'médios', alto: 'altos' } as const;
+
+/** O que todo morador sabe do reino: o efeito real dos decretos (impostos que paga, racionamento, obras). */
+export function kingdomLines(world: World): string[] {
+  const eco = world.economy;
+  const now = gameMinutes(world.clock);
+  const alive = Object.values(world.npcs).filter((n) => n.alive).length;
+  const winter = daysUntilWinter(world);
+  const obras = Object.values(eco.buildings).map((b) => `${BUILDINGS[b!.id].nome} (${b!.done ? 'pronto' : 'em obra'})`);
+  const decretos = eco.orders
+    .filter((o) => PUBLIC_DECREES.includes(o.decree.kind) && o.status !== 'cancelada')
+    .slice(-3)
+    .map((o) => describeDecree(o.decree));
+  return [
+    `- ${formatSeason(world)}; ${winter > 0 ? `inverno em ${winter} ${winter === 1 ? 'dia' : 'dias'}` : 'é inverno'}`,
+    `- Impostos: ${TAX_TEXT[eco.taxLevel]}`,
+    ...(eco.rationing ? ['- Comida racionada por ordem do rei'] : []),
+    `- Comida no celeiro: ${foodText(eco.food, alive)}`,
+    `- O povo está ${STAGE_TEXT[eco.stage]}`,
+    ...(obras.length ? [`- Obras: ${obras.join(', ')}`] : []),
+    ...(eco.banquetUntilMin > now ? ['- O rei deu um banquete: há festa no reino'] : []),
+    ...(decretos.length ? [`- Decretos recentes: ${decretos.join('; ')}`] : []),
+  ];
+}
 
 /** O que a pessoa combinou contra o rei (só ela e os cúmplices sabem). */
 function plotLines(world: World, npc: Npc): string[] {
@@ -121,6 +150,7 @@ export function buildThinkMessages(world: World, npc: Npc): ChatMessage[] {
 
   const user = [
     '## Agora', ...agora, '',
+    '## O reino agora (o que todo morador sabe)', ...kingdomLines(world), '',
     '## Pessoas por perto', ...(nearby.length ? nearby : ['- ninguém']), '',
     '## Pessoas que você conhece', ...known, '',
     '## Suas memórias', ...(mind?.summary ? [`Resumo do passado: ${mind.summary}`] : []), ...(memories.length ? memories : ['- (nada marcante ainda)']), '',
