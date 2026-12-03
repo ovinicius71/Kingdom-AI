@@ -2,7 +2,7 @@
 
 Data: 2026-12-03
 Base: `2026-12-01-reino-ia-design.md` (seções 8.6 e 8.8) e `2026-12-03-parte-3a-golpe-e-guarda-design.md`
-Status: rascunho para aprovação, já com a leitura de um construtor. As escolhas do autor estão marcadas **(autor)**; o resto é proposta do Claude **(Claude)**, com números ajustáveis.
+Status: aprovado pelo autor ("pode começar"), já com a leitura de um construtor. As escolhas do autor estão marcadas **(autor)**; o resto é proposta do Claude **(Claude)**, com números ajustáveis.
 
 ## 1. Intenção
 
