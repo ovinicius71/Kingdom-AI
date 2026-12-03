@@ -27,6 +27,7 @@ interface NpcSprite { img: Phaser.GameObjects.Image; label: Phaser.GameObjects.I
 
 export class WorldScene extends Phaser.Scene {
   private sprites = new Map<NpcId, NpcSprite>();
+  private kingImg!: Phaser.GameObjects.Image;
   private bubbles = new Map<NpcId, Phaser.GameObjects.Text>();
   private selected: NpcId | null = null;
   private frame!: Phaser.GameObjects.Rectangle;
@@ -75,6 +76,7 @@ export class WorldScene extends Phaser.Scene {
     this.putTexture('npc-villager', rasterSprite('villager'));
     this.putTexture('npc-villager2', rasterSprite('villager2'));
     this.putTexture('npc-peasant', rasterSprite('peasant'));
+    this.putTexture('king', rasterSprite('king'));
     this.redrawBackground();
     this.add.image(0, 0, 'map-bg').setOrigin(0).setScale(ART_SCALE).setDepth(0);
     // moldura de corda dourada/marrom em volta do mapa (estilo Noite)
@@ -94,6 +96,7 @@ export class WorldScene extends Phaser.Scene {
 
     this.frame = this.add.rectangle(0, 0, TILE + 4, TILE + 4).setOrigin(0).setStrokeStyle(2, Phaser.Display.Color.HexStringToColor(PAL.y).color).setDepth(4).setVisible(false);
     for (const npc of Object.values(world.npcs)) this.sprites.set(npc.id, this.makeSprite(npc));
+    this.kingImg = this.add.image(0, 0, 'king').setOrigin(0).setScale(ART_SCALE).setDepth(3);
 
     const cam = this.cameras.main;
     cam.setBounds(-w * 0.5, -h * 0.5, w * 2, h * 2);
@@ -177,6 +180,9 @@ export class WorldScene extends Phaser.Scene {
       s.label?.setPosition(x + TILE / 2, y + TILE + 1).setVisible(visible && named);
       if (id === this.selected && visible) this.frame.setPosition(x - 2, y - 2).setVisible(true);
     }
+
+    const k = world.king;
+    this.kingImg.setPosition(Math.floor(k.pos.x) * TILE, Math.floor(k.pos.y) * TILE).setVisible(k.alive && !k.deposedBy);
 
     for (const [id, t] of this.bubbles) {
       if (!speaking.has(id)) {

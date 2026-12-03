@@ -2,6 +2,8 @@ import { describeAction } from '../mind/prompt';
 import { economyTruthView } from './kingdom-panel';
 import type { ConversationLog, ObserverLog, ThoughtLog } from '../observer/log';
 import { formatGameMinutes } from '../sim/clock';
+import { distance } from '../sim/map';
+import { ESCOLTA_RAIO, onDuty } from '../sim/regicide/guard';
 import { describeRelation, getRelation } from '../sim/relations';
 import type { NpcId, World } from '../sim/types';
 
@@ -46,6 +48,26 @@ export function npcView(world: World, log: ObserverLog, id: NpcId): NpcView {
   };
 }
 
+/** A verdade sobre as ameaças ao rei (só o observador vê). */
+export function againstKingView(world: World) {
+  const nome = (id: NpcId) => world.npcs[id]?.name ?? id;
+  return {
+    conspiracoes: world.conspiracies.map((c) => ({ lider: nome(c.liderId), membros: c.membros.map(nome) })),
+    contratos: world.contracts.map((c) => ({ contratante: nome(c.contratanteId), contratado: nome(c.contratadoId), valor: c.valor, pago: c.pago })),
+    sementes: world.events
+      .filter((e) => e.kind === 'semente')
+      .slice(-5)
+      .reverse()
+      .map((e) => `${formatGameMinutes(e.timeMin)}: ${nome(e.actorId)}`),
+    escalaReal: Object.entries(world.economy.escala).map(([id, turno]) => {
+      const n = world.npcs[id];
+      return { nome: nome(id), turno: turno === 'dia' ? 'de dia' : 'de noite', noPosto: !!n && onDuty(world, n) && distance(n.pos, world.king.pos) <= ESCOLTA_RAIO };
+    }),
+    guardaCostas: world.economy.cargos.guarda_costas ? nome(world.economy.cargos.guarda_costas) : null,
+    tentativasVeneno: world.king.poisonAttempts.map(nome),
+  };
+}
+
 export function relationMatrix(world: World): { ids: NpcId[]; nomes: string[]; afinidade: number[][] } {
   const minds = Object.values(world.npcs).filter((n) => n.mind);
   return {
@@ -75,12 +97,13 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 /** Afinidade -100..100 → vermelho..verde. */
 const affinityColor = (v: number) => `hsl(${Math.round(((v + 100) / 200) * 120)}, 45%, ${30 + Math.abs(v) / 10}%)`;
 
-type Tab = 'npc' | 'timeline' | 'relations' | 'economy' | 'calls';
+type Tab = 'npc' | 'timeline' | 'relations' | 'economy' | 'rei' | 'calls';
 const TABS: [Tab, string][] = [
   ['npc', 'Pessoa'],
   ['timeline', 'Linha do tempo'],
   ['relations', 'Relações'],
   ['economy', 'Economia'],
+  ['rei', 'Contra o rei'],
   ['calls', 'Chamadas'],
 ];
 
@@ -183,6 +206,17 @@ export function mountObserverPanel(el: HTMLElement, world: World, log: ObserverL
       <section><h3>Livro-caixa (declarado × real)</h3><table class="ob-ledger"><thead><tr><th>Hora</th><th>O quê</th><th>Declarado</th><th>Real</th></tr></thead><tbody>${livro}</tbody></table></section>`;
   }
 
+  function renderAgainstKing(): string {
+    const v = againstKingView(world);
+    const ul = (xs: string[], empty: string) => (xs.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p class="ob-muted">${empty}</p>`);
+    return `
+      <section><h3>Conspirações</h3>${ul(v.conspiracoes.map((c) => `${c.lider} lidera: ${c.membros.join(', ') || 'ninguém ainda'}`), 'Nenhuma conspiração.')}</section>
+      <section><h3>Contratos para matar o rei</h3>${ul(v.contratos.map((c) => `${c.contratante} pagou ${c.pago} de ${c.valor} a ${c.contratado}`), 'Nenhum contrato.')}</section>
+      <section><h3>Guarda real (a verdade)</h3>${ul(v.escalaReal.map((e) => `${e.nome}, ${e.turno}: ${e.noPosto ? 'no posto' : 'fora do posto'}`), 'Ninguém escalado.')}<p>Guarda-costas: ${esc(v.guardaCostas ?? 'nenhum')}</p></section>
+      <section><h3>Ideias contra o rei (últimas)</h3>${ul(v.sementes, 'Ninguém pensou nisso ainda.')}</section>
+      ${v.tentativasVeneno.length ? `<section><h3>Tentaram envenenar o rei</h3>${ul(v.tentativasVeneno, '')}</section>` : ''}`;
+  }
+
   function renderCalls(): string {
     const calls = [...log.calls].reverse().slice(0, 100);
     if (!calls.length) return '<p class="ob-muted">Nenhuma chamada à IA ainda.</p>';
@@ -205,7 +239,7 @@ export function mountObserverPanel(el: HTMLElement, world: World, log: ObserverL
     if (!visible) return;
     const scroll = body.scrollTop;
     el.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-    body.innerHTML = tab === 'npc' ? renderNpc() : tab === 'timeline' ? renderTimeline() : tab === 'relations' ? renderRelations() : tab === 'economy' ? renderEconomy() : renderCalls();
+    body.innerHTML = tab === 'npc' ? renderNpc() : tab === 'timeline' ? renderTimeline() : tab === 'relations' ? renderRelations() : tab === 'economy' ? renderEconomy() : tab === 'rei' ? renderAgainstKing() : renderCalls();
     body.scrollTop = scroll;
   }
 
@@ -241,7 +275,7 @@ export function mountObserverPanel(el: HTMLElement, world: World, log: ObserverL
     true,
   );
   log.subscribe(schedule);
-  setInterval(() => (tab === 'npc' || tab === 'economy') && schedule(), 1000);
+  setInterval(() => (tab === 'npc' || tab === 'economy' || tab === 'rei') && schedule(), 1000);
 
   return {
     show() {

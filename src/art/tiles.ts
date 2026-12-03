@@ -159,6 +159,9 @@ T8('bush', ['........', '...g....', '..ggg...', '.gRgggg.', 'gggggRg.', '.gggggg
 T8('villager', ['....AA..', '....AA..', '..AAAA..', '.A.AA...', '...AA...', '..A..A..', '.A....A.', '........']);
 T8('villager2', ['..AA....', '..AA....', '..AAAA..', '...AA.A.', '...AA...', '..A..A..', '.A....A.', '........']);
 
+// o rei: coroa dourada e manto roxo
+T8('king', ['.y.y.y..', '.yyyyy..', '..vvv...', '.vvvvv..', 'v.vvv.v.', '..vvv...', '.vv.vv..', '........']);
+
 // pessoa sem mente: a mesma figura, em cinza (as pessoas com mente são ciano)
 T8('peasant', TILES.villager.map((r) => r.replace(/A/g, 'S')));
 

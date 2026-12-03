@@ -17,7 +17,8 @@ import { createWorld, stepWorld } from './sim/world';
 import { dismissAudience, receiveAudience } from './sim/audiences';
 import { issueDecree } from './sim/economy/orders';
 import type { Cargo } from './sim/economy/types';
-import { appoint, dismiss, execute, exile, giveGold, imprison, release, type RoyalResult } from './sim/royal';
+import { appoint, dismiss, execute, exile, giveGold, imprison, release, setShift, type RoyalResult } from './sim/royal';
+import { orderKingTo } from './sim/regicide/king';
 import { cargosOf } from './sim/economy/orders';
 import { mountGameOver } from './ui/game-over';
 import { mountKingdomPanel } from './ui/kingdom-panel';
@@ -52,6 +53,7 @@ const observer = mountObserverPanel(document.getElementById('observer')!, world,
 const err = (r: RoyalResult | { ok: true } | { ok: false; error: string }) => (r.ok ? null : r.error);
 const kingdom = mountKingdomPanel(document.getElementById('kingdom')!, world, {
   issue: (d) => err(issueDecree(world, d)),
+  goTo: (local) => err(orderKingTo(world, local)),
   royal: (acao, npcId, extra) => {
     switch (acao) {
       case 'nomear':
@@ -72,7 +74,10 @@ const kingdom = mountKingdomPanel(document.getElementById('kingdom')!, world, {
         return err(giveGold(world, npcId, Number(extra)));
       case 'investigar':
         return err(issueDecree(world, { kind: 'investigar', alvo: npcId, nome: world.npcs[npcId]?.name ?? npcId }));
+      case 'turno':
+        return err(setShift(world, npcId, extra === 'dia' || extra === 'noite' ? extra : null));
     }
+    return null;
   },
   chat: async (npcId, text) => {
     const r = await mind.sendKingMessage(npcId, text);

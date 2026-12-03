@@ -7,6 +7,9 @@ import type { BuildingId, Cargo, CropId, Decree, TaxLevel, UnrestStage } from '.
 import { formatGameMinutes } from '../sim/clock';
 import type { BuildingMode } from '../art/layout';
 import { setHtmlIfChanged } from './safe-ui';
+import { isGuard } from '../sim/regicide/guard';
+import { kingLocationId } from '../sim/regicide/king';
+import { RECRUTA_OURO } from '../sim/economy/orders';
 import type { NpcId, World } from '../sim/types';
 
 const STAGE_NAMES: Record<UnrestStage, string> = { calmo: 'calmo', agitacao: 'agitado', protesto: 'em protesto', revolta: 'em revolta' };
@@ -99,6 +102,22 @@ export function economyTruthView(world: World) {
   };
 }
 
+const TURNO_TEXT = { dia: 'de dia', noite: 'de noite' } as const;
+
+/** O rei: onde está e a escala da guarda como o rei a conhece (a relatada). */
+export function kingView(world: World): { onde: string; destino: string; escala: { id: NpcId; nome: string; turno: 'dia' | 'noite' }[] } {
+  const k = world.king;
+  const aqui = kingLocationId(world);
+  const destino = world.map.locations[k.destino]?.name ?? k.destino;
+  return {
+    onde: !k.alive ? 'morto' : k.deposedBy ? 'deposto' : aqui ? (world.map.locations[aqui]?.name ?? aqui) : `a caminho: ${destino}`,
+    destino,
+    escala: Object.entries(world.economy.escalaRelatada)
+      .map(([id, turno]) => ({ id, nome: world.npcs[id]?.name ?? id, turno }))
+      .sort((a, b) => (a.turno === b.turno ? a.nome.localeCompare(b.nome, 'pt') : a.turno === 'dia' ? -1 : 1)),
+  };
+}
+
 const STATUS_TEXT = { livre: 'livre', preso: 'preso', exilado: 'exilado', executado: 'executado' } as const;
 
 /** Ficha pública do súdito (o que o rei sabe): sem pensamentos, relações ou bolsa. */
@@ -112,6 +131,8 @@ export function subjectView(world: World, id: NpcId) {
     temMente: !!n.mind,
     podePrender: n.alive && n.status === 'livre',
     podeSoltar: n.alive && n.status === 'preso',
+    podeTurno: n.alive && n.status === 'livre' && isGuard(n),
+    turno: world.economy.escalaRelatada[id] ?? 'quartel',
     vivo: n.alive,
     chat: (world.kingChats[id] ?? []).map((l) => ({ quem: l.from === 'rei' ? 'Rei' : n.name, texto: l.text })),
   };
@@ -131,7 +152,7 @@ export function isConfirmFresh(startedAt: number, now: number): boolean {
   return now - startedAt <= CONFIRM_MS;
 }
 
-export type RoyalAction = 'nomear' | 'demitir' | 'prender' | 'soltar' | 'exilar' | 'executar' | 'dar_ouro' | 'investigar';
+export type RoyalAction = 'nomear' | 'demitir' | 'prender' | 'soltar' | 'exilar' | 'executar' | 'dar_ouro' | 'investigar' | 'turno';
 
 export interface KingdomDeps {
   issue(d: Decree): string | null;
@@ -140,6 +161,8 @@ export interface KingdomDeps {
   awaiting(npcId: NpcId): boolean;
   receive(audienceId: string): NpcId | null;
   dismiss(audienceId: string): void;
+  /** Manda o rei (com a escolta) a um local. */
+  goTo(localId: string): string | null;
   mode(): BuildingMode;
   /** Seleciona em todo lugar (mapa, observador e esta ficha). */
   select?(npcId: NpcId): void;
@@ -163,9 +186,20 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
     .map((b) => `<option value="${b}">${BUILDINGS[b].nome} (${BUILDINGS[b].ouro} ouro, ${BUILDINGS[b].madeira} madeira)</option>`)
     .join('');
   const cargoOptions = (Object.keys(CARGO_NAMES) as Cargo[]).map((c) => `<option value="${c}">${CARGO_NAMES[c]}</option>`).join('');
+  const placeOptions = Object.values(world.map.locations)
+    .filter((l) => l.kind !== 'casa' && l.id !== 'sala_do_trono')
+    .map((l) => `<option value="${l.id}">${esc(l.name)}</option>`)
+    .join('');
   el.innerHTML = `
     <section class="kg-audiences"></section>
     <div class="kg-status"></div>
+    <section class="kg-king">
+      <h3>O rei</h3>
+      <p class="kg-king-where"></p>
+      <div class="kg-row"><select data-role="goto" aria-label="Para onde o rei vai">${placeOptions}</select><button type="button" data-act="goto">Ir</button><button type="button" data-act="home">Voltar ao castelo</button></div>
+      <p class="kg-feedback kg-king-feedback" role="status"></p>
+      <div class="kg-guard"></div>
+    </section>
     <section class="kg-subject" hidden>
       <div class="kg-subject-info"></div>
       <div class="kg-row kg-powers">
@@ -179,6 +213,9 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
       <div class="kg-row kg-powers">
         <input type="number" min="1" step="10" value="20" data-role="ouro" aria-label="Ouro a dar" /><button type="button" data-royal="dar_ouro">Dar ouro</button>
         <button type="button" data-royal="investigar">Mandar investigar</button>
+      </div>
+      <div class="kg-row kg-powers kg-shift">
+        <span>Turno no castelo</span><select data-role="turno" aria-label="Turno no castelo"><option value="dia">de dia</option><option value="noite">de noite</option><option value="quartel">no quartel</option></select><button type="button" data-royal="turno">Escalar</button>
       </div>
       <p class="kg-feedback kg-subject-feedback" role="status"></p>
       <div class="kg-chat">
@@ -196,6 +233,10 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
       <div class="kg-row"><span>Comprar comida</span><input type="number" min="1" step="10" value="100" data-role="verba" aria-label="Verba em ouro" /><button type="button" data-act="buy">Comprar</button></div>
       <div class="kg-row"><span>Construir</span><select data-role="build">${buildOptions}</select><button type="button" data-act="build">Mandar construir</button></div>
       <div class="kg-row"><button type="button" data-act="repress">Reprimir protestos</button><button type="button" data-act="banquet">Dar um banquete</button></div>
+      <h3>Guarda do rei (ordens à capitã)</h3>
+      <div class="kg-row"><span>Organizar a guarda</span><input type="number" min="0" max="4" value="1" data-role="g-dia" aria-label="Guardas de dia" /> de dia <input type="number" min="0" max="4" value="1" data-role="g-noite" aria-label="Guardas de noite" /> de noite <button type="button" data-act="guard-org">Mandar</button></div>
+      <div class="kg-row"><span>Recrutar soldados</span><input type="number" min="1" max="3" value="1" data-role="recrutas" aria-label="Quantos recrutar" /><span class="kg-muted">${RECRUTA_OURO} de ouro cada</span><button type="button" data-act="recruit">Recrutar</button></div>
+      <div class="kg-row"><button type="button" data-act="pick-bodyguard">Pedir à capitã um guarda-costas</button></div>
       <p class="kg-feedback kg-decree-feedback" role="status"></p>
     </section>
     <section><h3>Ordens</h3><ol class="kg-orders"></ol></section>`;
@@ -221,7 +262,14 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
       return;
     }
     confirming = null;
-    const extra = acao === 'nomear' ? q<HTMLSelectElement>('[data-role="cargo"]').value : acao === 'dar_ouro' ? Math.floor(Number(q<HTMLInputElement>('[data-role="ouro"]').value)) : undefined;
+    const extra =
+      acao === 'nomear'
+        ? q<HTMLSelectElement>('[data-role="cargo"]').value
+        : acao === 'dar_ouro'
+          ? Math.floor(Number(q<HTMLInputElement>('[data-role="ouro"]').value))
+          : acao === 'turno'
+            ? q<HTMLSelectElement>('[data-role="turno"]').value
+            : undefined;
     const err = deps.royal(acao, selected, extra);
     subjectFeedback = err ?? 'Feito.';
     render();
@@ -258,6 +306,21 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
         return send({ kind: 'reprimir' });
       case 'banquet':
         return send({ kind: 'banquete' });
+      case 'guard-org':
+        return send({ kind: 'organizar_guarda', dia: Math.floor(Number(q<HTMLInputElement>('[data-role="g-dia"]').value)), noite: Math.floor(Number(q<HTMLInputElement>('[data-role="g-noite"]').value)) });
+      case 'recruit':
+        return send({ kind: 'recrutar', quantidade: Math.floor(Number(q<HTMLInputElement>('[data-role="recrutas"]').value)) });
+      case 'pick-bodyguard':
+        return send({ kind: 'escolher_guarda_costas' });
+      case 'goto':
+      case 'home': {
+        const local = b.dataset.act === 'home' ? 'sala_do_trono' : q<HTMLSelectElement>('[data-role="goto"]').value;
+        const e = deps.goTo(local);
+        const fb = q<HTMLElement>('.kg-king-feedback');
+        fb.textContent = e ?? (local === 'sala_do_trono' ? 'O rei volta ao castelo.' : `O rei parte para ${world.map.locations[local]?.name ?? local}.`);
+        fb.classList.toggle('kg-error', !!e);
+        return render();
+      }
       case 'order-yes':
         if (pendingOrder) send(pendingOrder.decree);
         pendingOrder = null;
@@ -317,11 +380,13 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
     set('[data-royal="demitir"]', v.cargos.length > 0);
     set('[data-royal="dar_ouro"]', v.vivo);
     set('[data-royal="investigar"]', v.vivo);
+    q<HTMLElement>('.kg-shift').hidden = !v.podeTurno;
+    if (v.podeTurno && document.activeElement !== q('[data-role="turno"]')) q<HTMLSelectElement>('[data-role="turno"]').value = v.turno;
     q('[data-royal="executar"]').textContent = confirming === 'executar' ? CONFIRM_TEXT.executar! : 'Executar';
     q('[data-royal="exilar"]').textContent = confirming === 'exilar' ? CONFIRM_TEXT.exilar! : 'Exilar';
     q('.kg-subject-feedback').textContent = subjectFeedback;
 
-    el.querySelectorAll<HTMLElement>('.kg-powers').forEach((row) => (row.hidden = !v.vivo));
+    el.querySelectorAll<HTMLElement>('.kg-powers:not(.kg-shift)').forEach((row) => (row.hidden = !v.vivo));
     const chatBox = q<HTMLElement>('.kg-chat');
     chatBox.hidden = !v.temMente || !v.vivo;
     if (v.temMente) {
@@ -343,6 +408,14 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
     if (confirming && !isConfirmFresh(confirmingAt, Date.now())) confirming = null;
     renderAudiences();
     renderSubject();
+    const kv = kingView(world);
+    setHtmlIfChanged(q<HTMLElement>('.kg-king-where'), `Onde está: <strong>${esc(kv.onde)}</strong>`);
+    setHtmlIfChanged(
+      q<HTMLElement>('.kg-guard'),
+      kv.escala.length
+        ? `<p class="kg-muted">Guarda ao seu lado (segundo a escala):</p><ul>${kv.escala.map((e) => `<li>${esc(e.nome)}: ${TURNO_TEXT[e.turno]}</li>`).join('')}</ul>`
+        : '<p class="kg-muted">Nenhum guarda escalado ao seu lado.</p>',
+    );
     const v = kingdomView(world);
     q('.kg-status').innerHTML = `
       <h2>${esc(v.estacao)}</h2>
