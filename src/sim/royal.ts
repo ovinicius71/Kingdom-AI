@@ -183,6 +183,8 @@ export function giveGold(world: World, npcId: NpcId, valor: number): RoyalResult
   return OK;
 }
 
+export { arrangeMarriage } from './family/arranged';
+
 /** O rei põe um guarda (soldado ou a capitã) num turno ao seu lado, ou o manda de volta ao quartel (null). */
 export function setShift(world: World, npcId: NpcId, turno: Turno | null): RoyalResult {
   const n = world.npcs[npcId];

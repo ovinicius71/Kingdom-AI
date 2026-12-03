@@ -19,6 +19,9 @@ import { buildInvestigationMessages, buildOrderMessages, parseInvestigation, par
 import { parseDecision, type Decision } from './parse';
 import { buildThinkMessages } from './prompt';
 import { SummarySystem } from './summary';
+import { buildArrangedMessages, parseArranged } from './arranged-marriage';
+import { answerArrangement, commonerAccepts } from '../sim/family/arranged';
+import type { Arrangement } from '../sim/types';
 
 export const THINK_MIN_MS = 30_000;
 export const THINK_MAX_MS = 60_000;
@@ -45,6 +48,7 @@ export class MindSystem {
   /** NPCs com a vez → quando a receberam (activeMs). */
   private turns = new Map<NpcId, number>();
   private ordersInFlight = new Set<string>();
+  private arrangementsInFlight = new Set<string>();
   private chatPending = new Set<NpcId>();
   private conversations: ConversationSystem;
   private summaries: SummarySystem;
@@ -74,8 +78,43 @@ export class MindSystem {
     }
     this.grantTurns();
     this.processOrders();
+    this.processArrangements();
     this.conversations.update();
     this.summaries.update();
+  }
+
+  /** Casamentos arranjados esperando resposta: cada noivo com mente decide (fura a fila, não ocupa vaga). */
+  private processArrangements(): void {
+    for (const arr of this.world.arrangements) {
+      if (arr.status !== 'pendente') continue;
+      for (const id of [arr.aId, arr.bId]) {
+        const key = `${arr.id}:${id}`;
+        const npc = this.world.npcs[id];
+        if (arr.respostas[id] !== undefined || !npc?.mind || !npc.alive || this.arrangementsInFlight.has(key)) continue;
+        this.arrangementsInFlight.add(key);
+        void this.decideArrangement(arr, npc, key);
+      }
+    }
+  }
+
+  private async decideArrangement(arr: Arrangement, npc: Npc, key: string): Promise<void> {
+    const base = { kind: 'order', priority: 2, npcId: npc.id } as const;
+    const timeLabel = () => formatGameTime(this.world.clock);
+    let decision: { aceita: boolean; pensamento: string; fala: string } | null = null;
+    try {
+      const res = await this.gateway.request({ ...base, messages: buildArrangedMessages(this.world, arr, npc) });
+      const parsed = parseArranged(res.text);
+      if (parsed.ok) decision = parsed.decision;
+      else this.log.addError({ timeLabel: timeLabel(), npcId: npc.id, message: `Resposta ao casamento inválida: ${parsed.error}` });
+    } catch (e) {
+      this.log.addError({ timeLabel: timeLabel(), npcId: npc.id, message: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
+    } finally {
+      this.arrangementsInFlight.delete(key);
+    }
+    // sem resposta válida da IA, decide como quem não tem mente
+    const d = decision ?? { aceita: commonerAccepts(npc), pensamento: '(sem decisão da IA)', fala: '' };
+    answerArrangement(this.world, arr.id, npc.id, d.aceita, d.fala);
+    this.log.addThought({ timeLabel: timeLabel(), npcId: npc.id, kind: 'ordem', pensamento: d.pensamento, intencao: `Casamento arranjado → ${d.aceita ? 'aceitou' : 'recusou'}`, acoes: [], dropped: [], provider: 'fake', model: '' });
   }
 
   /** Ordens do rei aguardando: o responsável decide como executar (fura a fila, não ocupa vaga). */

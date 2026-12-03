@@ -37,6 +37,10 @@ export function defaultFakeResponder(messages: ChatMessage[]): string {
     const ids = [...user.matchAll(/^- ([a-z_0-9]+): /gm)].map((m) => m[1]);
     return JSON.stringify({ pensamento: '(falso) Vou ver o que dá para fazer.', modo, percentual_desviado: modo === 'desviar' ? 30 : 0, relato_ao_rei: '(falso) Feito, majestade.', escolhidos: ids, escolhido: ids[0] ?? null });
   }
+  if (system.includes('MODO: casamento_arranjado')) {
+    const aceita = Math.random() < 0.7;
+    return JSON.stringify({ aceita, pensamento: '(falso) Pesei o que o rei quer.', fala: aceita ? '(falso) Como quiser, majestade.' : '(falso) Perdoe, majestade, não posso.' });
+  }
   if (system.includes('MODO: resumo')) return JSON.stringify({ resumo: '(falso) Dias comuns no reino.' });
 
   const user = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
