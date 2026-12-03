@@ -3,6 +3,7 @@ import { emitEvent } from '../events';
 import { handleScheduledPlot } from '../regicide/plots';
 import { hourlyPresence } from '../regicide/presence';
 import { hourlyAffairs } from '../family/jealousy';
+import { dailyCommonerCouples } from '../family/commoners';
 import { hourlyRegicide } from '../regicide/unrest';
 import type { World } from '../types';
 import { hourlyAudiences } from '../audiences';
@@ -93,7 +94,10 @@ function runHour(world: World, hour: number): void {
     payGuard(world);
   }
   if (h === 12) dailyCrisisRoll(world);
-  if (h === 18) collectTaxes(world);
+  if (h === 18) {
+    collectTaxes(world);
+    dailyCommonerCouples(world);
+  }
   for (const fn of extraHourly) fn(world, hour);
   if (!world.economy.gameOver && !Object.values(world.npcs).some((n) => n.alive)) {
     world.economy.gameOver = { reason: 'Não sobrou ninguém no reino', timeMin: gameMinutes(world.clock) };
