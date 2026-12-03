@@ -38,7 +38,7 @@ const Outcome = z.object({
   resposta_b: z.enum(['aceitou', 'recusou', 'fingiu_aceitar']).optional().catch(undefined),
 });
 
-function profile(world: World, me: Npc, other: Npc): string[] {
+function profile(world: World, me: Npc, other: Npc, aboutKing = false): string[] {
   const now = gameMinutes(world.clock);
   const mems = selectRelevantMemories(me, now, MEMORIES_PER_SIDE).map((m) => `- [${m.id}] ${m.text}`);
   return [
@@ -47,6 +47,9 @@ function profile(world: World, me: Npc, other: Npc): string[] {
     me.mind?.bio ? `História: ${me.mind.bio}` : '',
     me.mind?.intention ? `Intenção atual (pode ser secreta): ${me.mind.intention}` : '',
     `O que sente por ${other.name}: ${describeRelation(getRelation(me, other.id))}`,
+    // numa proposta contra o rei, o que pesa é o que cada um sente por ele (e a lealdade da farda)
+    aboutKing ? `O que sente pelo rei: ${describeRelation(getRelation(me, 'rei'))}` : '',
+    aboutKing && me.lealdadeRei !== undefined ? `Lealdade ao rei: ${Math.round(me.lealdadeRei)}` : '',
     me.mind?.summary ? `Resumo do passado: ${me.mind.summary}` : '',
     'Memórias:',
     ...(mems.length ? mems : ['- (nada marcante)']),
@@ -75,10 +78,10 @@ export function buildConversationMessages(world: World, conv: PendingConversatio
     ...proposta,
     '',
     '## Pessoa A',
-    ...profile(world, a, b),
+    ...profile(world, a, b, !!conv.proposta),
     '',
     '## Pessoa B',
-    ...profile(world, b, a),
+    ...profile(world, b, a, !!conv.proposta),
     '',
     '## Formato',
     '{"falas": [{"quem": "a", "texto": "..."}, {"quem": "b", "texto": "..."}],',

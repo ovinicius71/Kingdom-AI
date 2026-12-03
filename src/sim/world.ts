@@ -1,3 +1,4 @@
+import { ACTIONS } from './actions/catalog';
 import { PRISONER_ACTIONS, progressTask, startTask } from './actions/execute';
 import { createBackgroundCast, MIND_CAST, type CastEntry } from './cast';
 import { seasonOf } from './economy/calendar';
@@ -117,14 +118,18 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
 function stepNpc(world: World, npc: Npc, dt: number): void {
   updateNeeds(npc, dt, world.economy.coldToday && seasonOf(world) === 'inverno' ? 0.5 : 1);
 
-  if (isCriticalHunger(npc) && npc.task?.action.tipo !== 'comer' && !recentlyFailedMeal(world, npc)) {
+  // tarefa imposta pela simulação fora da rotina (surto, ataque contratado): nem a fome nem o turno a interrompem
+  const forcada = !!npc.task && !npc.task.fromPlan && ACTIONS[npc.task.action.tipo]?.routine === false;
+
+  if (!forcada && isCriticalHunger(npc) && npc.task?.action.tipo !== 'comer' && !recentlyFailedMeal(world, npc)) {
     if (npc.task?.fromPlan && npc.mind) npc.mind.plan.unshift(npc.task.action);
     startTask(world, npc, chooseRoutineTask(world, npc), false);
   }
 
   // começou o turno: o guarda larga o que fazia por rotina (descanso, lazer) e vai para o lado do rei
-  const rotineira = npc.task && !npc.task.fromPlan && npc.task.phase !== 'waiting';
-  if (rotineira && npc.task!.action.tipo !== 'escoltar' && npc.task!.action.tipo !== 'comer' && onDuty(world, npc)) npc.task = null;
+  const t = npc.task;
+  const rotineira = !!t && !t.fromPlan && t.phase !== 'waiting' && ACTIONS[t.action.tipo]?.routine === true;
+  if (rotineira && t.action.tipo !== 'escoltar' && t.action.tipo !== 'comer' && !isCriticalHunger(npc) && onDuty(world, npc)) npc.task = null;
 
   if (!npc.task) {
     let next = npc.mind?.plan.shift();
