@@ -42,8 +42,11 @@ export function startDating(world: World, a: Npc, b: Npc, fingido?: NpcId): Coup
 }
 
 /** Peso da moradia: castelo > mansão > casa (o casal mora na melhor). */
+/** Moradia de verdade (o guarda-costas mora no castelo só enquanto serve). */
+const realHome = (n: Npc) => n.prevHome ?? n.home;
+
 function homeRank(world: World, n: Npc): number {
-  const kind = world.map.locations[n.home]?.kind;
+  const kind = world.map.locations[realHome(n)]?.kind;
   return kind === 'castelo' ? 3 : kind === 'mansao' ? 2 : kind === 'casa' ? 1 : 0;
 }
 
@@ -65,7 +68,9 @@ export function marry(world: World, a: Npc, b: Npc, opts: { arranjado: boolean; 
     world.couples.push(c);
   }
   const [fica, muda] = homeRank(world, b) > homeRank(world, a) ? [b, a] : [a, b];
-  if (muda.home !== fica.home && !muda.prevHome) muda.home = fica.home;
+  const destino = realHome(fica);
+  if (muda.prevHome) muda.prevHome = destino; // guarda-costas: muda quando deixar o posto
+  else muda.home = destino;
   for (const [x, y] of [[a, b], [b, a]] as const) {
     const r = getRelation(x, y.id);
     if (r.afinidade < 40) adjustRelation(x, y.id, { afinidade: 40 - r.afinidade });

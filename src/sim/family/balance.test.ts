@@ -19,6 +19,6 @@ test('em 12 dias sem ação do rei, a população não passa de 70 e os nascimen
     const sem = run(seed, false);
     const vivos = Object.values(com.npcs).filter((n) => n.alive).length;
     expect(vivos, `semente ${seed}`).toBeLessThanOrEqual(70);
-    expect(mortesFome(com), `semente ${seed}`).toBeLessThanOrEqual(mortesFome(sem) + 1);
+    expect(mortesFome(com), `semente ${seed}`).toBeLessThanOrEqual(mortesFome(sem));
   }
 }, 120_000);

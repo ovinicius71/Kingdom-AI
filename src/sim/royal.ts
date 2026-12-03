@@ -45,8 +45,12 @@ function remember(world: World, npc: Npc, text: string, importance: number): voi
 }
 
 /** Quem gostava (afinidade > 30) do alvo fica com raiva do rei; a família (cônjuge, filhos e pais), sempre e em dobro. */
-function friendsResent(world: World, target: Npc, delta: number): void {
-  const familia = new Set([spouseOf(world, target.id)?.id, target.paiId, target.maeId, ...childrenOf(world, target.id).map((f) => f.id)].filter(Boolean));
+/** Cônjuge, pais e filhos de alguém (calcular ANTES de tirá-lo do reino, que desfaz o casal). */
+function familyOf(world: World, target: Npc): Set<string> {
+  return new Set([spouseOf(world, target.id)?.id, target.paiId, target.maeId, ...childrenOf(world, target.id).map((f) => f.id)].filter((x): x is string => !!x));
+}
+
+function friendsResent(world: World, target: Npc, delta: number, familia = familyOf(world, target)): void {
   for (const o of Object.values(world.npcs)) {
     if (!o.alive || o.id === target.id) continue;
     if (familia.has(o.id)) adjustRelation(o, 'rei', { afinidade: -2 * delta });
@@ -157,9 +161,10 @@ function removeFromKingdom(world: World, n: Npc, status: 'exilado' | 'executado'
 export function exile(world: World, npcId: NpcId): RoyalResult {
   const n = world.npcs[npcId];
   if (!n?.alive) return fail('Essa pessoa não está no reino.');
+  const familia = familyOf(world, n);
   removeFromKingdom(world, n, 'exilado');
   everyoneFears(world, n, 5);
-  friendsResent(world, n, 15);
+  friendsResent(world, n, 15, familia);
   proclaim(world, 'exilio', `O rei exilou ${n.name}`, 8, n.id);
   return OK;
 }
@@ -168,9 +173,10 @@ export function execute(world: World, npcId: NpcId): RoyalResult {
   const n = world.npcs[npcId];
   if (!n?.alive) return fail('Essa pessoa não está no reino.');
   if (n.role === 'criança') return fail('Não se executa uma criança.');
+  const familia = familyOf(world, n);
   removeFromKingdom(world, n, 'executado');
   everyoneFears(world, n, 15);
-  friendsResent(world, n, 20);
+  friendsResent(world, n, 20, familia);
   proclaim(world, 'execucao', `O rei executou ${n.name}`, 9, n.id);
   return OK;
 }

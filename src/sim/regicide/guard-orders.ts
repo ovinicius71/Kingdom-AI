@@ -29,7 +29,7 @@ export function buildShifts(world: World, dia: number, noite: number, escolhidos
 
 /** Quem pode ser recrutado: plebeus livres, sem mente, que não têm ofício de castelo. */
 export function recruitable(world: World): Npc[] {
-  return Object.values(world.npcs).filter((n) => isFree(n) && !n.mind && !NAO_RECRUTA.has(n.role));
+  return Object.values(world.npcs).filter((n) => isFree(n) && !n.mind && !NAO_RECRUTA.has(n.role) && n.role !== 'criança' && n.age >= 16);
 }
 
 /** O plebeu vira soldado: mora e trabalha no quartel, com lealdade 50 ao rei. */
