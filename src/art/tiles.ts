@@ -159,6 +159,10 @@ T8('bush', ['........', '...g....', '..ggg...', '.gRgggg.', 'gggggRg.', '.gggggg
 T8('villager', ['....AA..', '....AA..', '..AAAA..', '.A.AA...', '...AA...', '..A..A..', '.A....A.', '........']);
 T8('villager2', ['..AA....', '..AA....', '..AAAA..', '...AA.A.', '...AA...', '..A..A..', '.A....A.', '........']);
 
+// criança: figura menor (ciano com mente, cinza sem)
+T8('child', ['........', '........', '...AA...', '...AA...', '..AAAA..', '...AA...', '..A..A..', '........']);
+T8('child_peasant', TILES.child.map((r) => r.replace(/A/g, 'S')));
+
 // o rei: coroa dourada e manto roxo
 T8('king', ['.y.y.y..', '.yyyyy..', '..vvv...', '.vvvvv..', 'v.vvv.v.', '..vvv...', '.vv.vv..', '........']);
 

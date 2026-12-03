@@ -4,6 +4,8 @@ import type { ConversationLog, ObserverLog, ThoughtLog } from '../observer/log';
 import { formatGameMinutes } from '../sim/clock';
 import { distance } from '../sim/map';
 import { ESCOLTA_RAIO, onDuty } from '../sim/regicide/guard';
+import { successionLine } from '../sim/regicide/attack';
+import { gameMinutes } from '../sim/clock';
 import { describeRelation, getRelation } from '../sim/relations';
 import type { NpcId, World } from '../sim/types';
 
@@ -68,6 +70,24 @@ export function againstKingView(world: World) {
   };
 }
 
+/** Famílias (a verdade): casais, casos, filhos com o pai verdadeiro, grávidas e a linha de sucessão. */
+export function familiesView(world: World) {
+  const nome = (id: NpcId | undefined) => (id ? (world.npcs[id]?.name ?? id) : '—');
+  const now = gameMinutes(world.clock);
+  const dias = (min: number) => Math.floor((now - min) / 1440);
+  return {
+    casais: world.couples.map((c) => `${nome(c.aId)} e ${nome(c.bId)}: ${c.estado}${c.arranjado ? ' (arranjado pelo rei)' : ''}, há ${dias(c.desdeMin)} dia(s)${c.fingido ? `; ${nome(c.fingido)} só por interesse` : ''}`),
+    casos: world.affairs.map((f) => `${nome(f.aId)} e ${nome(f.bId)}${f.descoberto ? ' (descoberto)' : ' (em segredo)'}`),
+    filhos: Object.values(world.npcs)
+      .filter((n) => n.alive && (n.maeId || n.paiId))
+      .map((n) => `${n.name} (${n.age} anos): mãe ${nome(n.maeId)}, pai ${nome(n.paiId)}${n.paiVerdadeiroId ? `; pai verdadeiro: ${nome(n.paiVerdadeiroId)}` : ''}`),
+    gravidas: Object.values(world.npcs)
+      .filter((n) => n.alive && n.gravidaAteMin !== undefined)
+      .map((n) => `${n.name}, de ${nome(n.gravidaDeId)}`),
+    sucessao: successionLine(world).map((n) => n.name),
+  };
+}
+
 export function relationMatrix(world: World): { ids: NpcId[]; nomes: string[]; afinidade: number[][] } {
   const minds = Object.values(world.npcs).filter((n) => n.mind);
   return {
@@ -97,13 +117,14 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 /** Afinidade -100..100 → vermelho..verde. */
 const affinityColor = (v: number) => `hsl(${Math.round(((v + 100) / 200) * 120)}, 45%, ${30 + Math.abs(v) / 10}%)`;
 
-type Tab = 'npc' | 'timeline' | 'relations' | 'economy' | 'rei' | 'calls';
+type Tab = 'npc' | 'timeline' | 'relations' | 'economy' | 'rei' | 'familias' | 'calls';
 const TABS: [Tab, string][] = [
   ['npc', 'Pessoa'],
   ['timeline', 'Linha do tempo'],
   ['relations', 'Relações'],
   ['economy', 'Economia'],
   ['rei', 'Contra o rei'],
+  ['familias', 'Famílias'],
   ['calls', 'Chamadas'],
 ];
 
@@ -217,6 +238,17 @@ export function mountObserverPanel(el: HTMLElement, world: World, log: ObserverL
       ${v.tentativasVeneno.length ? `<section><h3>Tentaram envenenar o rei</h3>${ul(v.tentativasVeneno, '')}</section>` : ''}`;
   }
 
+  function renderFamilies(): string {
+    const v = familiesView(world);
+    const ul = (xs: string[], empty: string) => (xs.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p class="ob-muted">${empty}</p>`);
+    return `
+      <section><h3>Linha de sucessão</h3>${ul(v.sucessao, 'Ninguém para herdar.')}</section>
+      <section><h3>Casais</h3>${ul(v.casais, 'Ninguém namora nem é casado.')}</section>
+      <section><h3>Casos (traição)</h3>${ul(v.casos, 'Nenhum caso.')}</section>
+      <section><h3>Grávidas</h3>${ul(v.gravidas, 'Ninguém grávida.')}</section>
+      <section><h3>Filhos</h3>${ul(v.filhos, 'Nenhum filho nasceu ainda.')}</section>`;
+  }
+
   function renderCalls(): string {
     const calls = [...log.calls].reverse().slice(0, 100);
     if (!calls.length) return '<p class="ob-muted">Nenhuma chamada à IA ainda.</p>';
@@ -239,7 +271,7 @@ export function mountObserverPanel(el: HTMLElement, world: World, log: ObserverL
     if (!visible) return;
     const scroll = body.scrollTop;
     el.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-    body.innerHTML = tab === 'npc' ? renderNpc() : tab === 'timeline' ? renderTimeline() : tab === 'relations' ? renderRelations() : tab === 'economy' ? renderEconomy() : tab === 'rei' ? renderAgainstKing() : renderCalls();
+    body.innerHTML = tab === 'npc' ? renderNpc() : tab === 'timeline' ? renderTimeline() : tab === 'relations' ? renderRelations() : tab === 'economy' ? renderEconomy() : tab === 'rei' ? renderAgainstKing() : tab === 'familias' ? renderFamilies() : renderCalls();
     body.scrollTop = scroll;
   }
 
@@ -275,7 +307,7 @@ export function mountObserverPanel(el: HTMLElement, world: World, log: ObserverL
     true,
   );
   log.subscribe(schedule);
-  setInterval(() => (tab === 'npc' || tab === 'economy' || tab === 'rei') && schedule(), 1000);
+  setInterval(() => (tab === 'npc' || tab === 'economy' || tab === 'rei' || tab === 'familias') && schedule(), 1000);
 
   return {
     show() {

@@ -17,7 +17,7 @@ import { createWorld, stepWorld } from './sim/world';
 import { dismissAudience, receiveAudience } from './sim/audiences';
 import { issueDecree } from './sim/economy/orders';
 import type { Cargo } from './sim/economy/types';
-import { appoint, dismiss, execute, exile, giveGold, imprison, release, setShift, type RoyalResult } from './sim/royal';
+import { appoint, arrangeMarriage, dismiss, execute, exile, giveGold, imprison, release, setShift, type RoyalResult } from './sim/royal';
 import { orderKingTo } from './sim/regicide/king';
 import { cargosOf } from './sim/economy/orders';
 import { mountGameOver } from './ui/game-over';
@@ -74,6 +74,8 @@ const kingdom = mountKingdomPanel(document.getElementById('kingdom')!, world, {
         return err(giveGold(world, npcId, Number(extra)));
       case 'investigar':
         return err(issueDecree(world, { kind: 'investigar', alvo: npcId, nome: world.npcs[npcId]?.name ?? npcId }));
+      case 'arranjar':
+        return err(arrangeMarriage(world, npcId, String(extra ?? '')));
       case 'turno':
         return err(setShift(world, npcId, extra === 'dia' || extra === 'noite' ? extra : null));
     }

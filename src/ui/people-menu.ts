@@ -3,6 +3,7 @@ import { CARGO_NAMES, cargosOf } from '../sim/economy/orders';
 import { locationAt } from '../sim/map';
 import type { Npc, NpcId, World } from '../sim/types';
 import { esc } from './kingdom-panel';
+import { spouseOf } from '../sim/family/couples';
 
 export interface PersonRow {
   id: NpcId;
@@ -25,6 +26,12 @@ function rank(world: World, n: Npc): number {
   return n.mind ? 2 : 3;
 }
 
+/** Palavras de busca pela família (o que é público: casado, grávida, criança). */
+function familyTags(world: World, id: NpcId): string {
+  const n = world.npcs[id];
+  return [spouseOf(world, id) ? 'casado casada' : '', n.gravidaAteMin !== undefined ? 'grávida gravida' : '', n.role === 'criança' ? 'criança crianca' : ''].join(' ');
+}
+
 /** Lista do menu Personagens: filtrada pela busca e ordenada com a corte primeiro. */
 export function peopleMenuView(world: World, mode: BuildingMode, opts: { busca: string; todos: boolean }): PersonRow[] {
   const grid = mode === 'telhados' ? cachedMapGrid(world, mode) : undefined;
@@ -42,7 +49,7 @@ export function peopleMenuView(world: World, mode: BuildingMode, opts: { busca: 
       };
       return { row, rank: rank(world, n) };
     })
-    .filter(({ row }) => !q || fold(`${row.nome} ${row.cargo} ${row.onde}`).includes(q))
+    .filter(({ row }) => !q || fold(`${row.nome} ${row.cargo} ${row.onde} ${familyTags(world, row.id)}`).includes(q))
     .sort((a, b) => a.rank - b.rank || a.row.nome.localeCompare(b.row.nome, 'pt'))
     .map(({ row }) => row);
 }

@@ -23,7 +23,7 @@ export interface WorldSceneDeps {
   getMode(): BuildingMode;
 }
 
-interface NpcSprite { img: Phaser.GameObjects.Image; label: Phaser.GameObjects.Image | null; isMind: boolean }
+interface NpcSprite { img: Phaser.GameObjects.Image; label: Phaser.GameObjects.Image | null; isMind: boolean; isChild: boolean }
 
 export class WorldScene extends Phaser.Scene {
   private sprites = new Map<NpcId, NpcSprite>();
@@ -77,6 +77,8 @@ export class WorldScene extends Phaser.Scene {
     this.putTexture('npc-villager2', rasterSprite('villager2'));
     this.putTexture('npc-peasant', rasterSprite('peasant'));
     this.putTexture('king', rasterSprite('king'));
+    this.putTexture('npc-child', rasterSprite('child'));
+    this.putTexture('npc-child-peasant', rasterSprite('child_peasant'));
     this.redrawBackground();
     this.add.image(0, 0, 'map-bg').setOrigin(0).setScale(ART_SCALE).setDepth(0);
     // moldura de corda dourada/marrom em volta do mapa (estilo Noite)
@@ -135,7 +137,9 @@ export class WorldScene extends Phaser.Scene {
   /** Com mente: aldeão em fundo branco (interativo) + nome; de fundo: silhueta sem caixa. */
   private makeSprite(npc: Npc): NpcSprite {
     const isMind = !!npc.mind;
-    const img = this.add.image(0, 0, isMind ? 'npc-villager' : 'npc-peasant').setOrigin(0).setScale(ART_SCALE).setDepth(isMind ? 2 : 1);
+    const isChild = npc.role === 'criança';
+    const tex = isChild ? (isMind ? 'npc-child' : 'npc-child-peasant') : isMind ? 'npc-villager' : 'npc-peasant';
+    const img = this.add.image(0, 0, tex).setOrigin(0).setScale(ART_SCALE).setDepth(isMind ? 2 : 1);
     img.setInteractive({ useHandCursor: true });
     img.on('pointerdown', (p: Phaser.Input.Pointer) => {
       p.event.stopPropagation();
@@ -147,7 +151,7 @@ export class WorldScene extends Phaser.Scene {
       this.putTexture(key, textLabel(shortName(npc.name), PAL.w), PAL['.']);
       label = this.add.image(0, 0, key).setOrigin(0.5, 0).setScale(ART_SCALE).setDepth(3);
     }
-    return { img, label, isMind };
+    return { img, label, isMind, isChild };
   }
 
   private sync(): void {
@@ -161,10 +165,12 @@ export class WorldScene extends Phaser.Scene {
     for (const b of world.bubbles) if ((b.fromSimMs ?? 0) <= now && now < b.untilSimMs) speaking.set(b.npcId, b.text);
     const allNames = this.cameras.main.zoom >= ALL_NAMES_ZOOM;
 
+    // quem nasceu durante o jogo ganha sprite
+    for (const npc of Object.values(world.npcs)) if (!this.sprites.has(npc.id)) this.sprites.set(npc.id, this.makeSprite(npc));
     for (const [id, existing] of this.sprites) {
       const npc = world.npcs[id];
       let s = existing;
-      if (!!npc.mind !== s.isMind) {
+      if (!!npc.mind !== s.isMind || (npc.role === 'criança') !== s.isChild) {
         // ganhou mente (ex.: nomeado para um cargo): vira aldeão com nome
         s.img.destroy();
         s.label?.destroy();
@@ -175,7 +181,7 @@ export class WorldScene extends Phaser.Scene {
       const x = Math.floor(npc.pos.x) * TILE;
       const y = Math.floor(npc.pos.y) * TILE;
       s.img.setPosition(x, y).setVisible(visible);
-      if (s.isMind) s.img.setTexture(active.has(id) && step === 1 ? 'npc-villager2' : 'npc-villager');
+      if (s.isMind && !s.isChild) s.img.setTexture(active.has(id) && step === 1 ? 'npc-villager2' : 'npc-villager');
       const named = allNames || active.has(id) || id === this.selected || speaking.has(id);
       s.label?.setPosition(x + TILE / 2, y + TILE + 1).setVisible(visible && named);
       if (id === this.selected && visible) this.frame.setPosition(x - 2, y - 2).setVisible(true);

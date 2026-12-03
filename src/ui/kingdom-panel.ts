@@ -8,6 +8,8 @@ import { formatGameMinutes } from '../sim/clock';
 import type { BuildingMode } from '../art/layout';
 import { setHtmlIfChanged } from './safe-ui';
 import { isGuard } from '../sim/regicide/guard';
+import { spouseOf } from '../sim/family/couples';
+import { canRomance, childrenOf } from '../sim/family/people';
 import { kingLocationId } from '../sim/regicide/king';
 import { RECRUTA_OURO } from '../sim/economy/orders';
 import type { NpcId, World } from '../sim/types';
@@ -135,6 +137,11 @@ export function subjectView(world: World, id: NpcId) {
     turno: world.economy.escalaRelatada[id] ?? 'quartel',
     vivo: n.alive,
     chat: (world.kingChats[id] ?? []).map((l) => ({ quem: l.from === 'rei' ? 'Rei' : n.name, texto: l.text })),
+    // família pública (o caso e o pai verdadeiro ficam só no observador)
+    conjuge: spouseOf(world, id)?.name ?? null,
+    filhos: childrenOf(world, id).filter((f) => f.alive).map((f) => f.name),
+    gravida: n.alive && n.gravidaAteMin !== undefined,
+    podeArranjar: canRomance(n) && !spouseOf(world, id) && !world.arrangements.some((a) => a.status === 'pendente' && (a.aId === id || a.bId === id)),
   };
 }
 
@@ -152,7 +159,7 @@ export function isConfirmFresh(startedAt: number, now: number): boolean {
   return now - startedAt <= CONFIRM_MS;
 }
 
-export type RoyalAction = 'nomear' | 'demitir' | 'prender' | 'soltar' | 'exilar' | 'executar' | 'dar_ouro' | 'investigar' | 'turno';
+export type RoyalAction = 'nomear' | 'demitir' | 'prender' | 'soltar' | 'exilar' | 'executar' | 'dar_ouro' | 'investigar' | 'turno' | 'arranjar';
 
 export interface KingdomDeps {
   issue(d: Decree): string | null;
@@ -214,6 +221,9 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
         <input type="number" min="1" step="10" value="20" data-role="ouro" aria-label="Ouro a dar" /><button type="button" data-royal="dar_ouro">Dar ouro</button>
         <button type="button" data-royal="investigar">Mandar investigar</button>
       </div>
+      <div class="kg-row kg-powers kg-marry">
+        <span>Arranjar casamento com</span><select data-role="noivo" aria-label="Com quem casar"></select><button type="button" data-royal="arranjar">Arranjar</button>
+      </div>
       <div class="kg-row kg-powers kg-shift">
         <span>Turno no castelo</span><select data-role="turno" aria-label="Turno no castelo"><option value="dia">de dia</option><option value="noite">de noite</option><option value="quartel">no quartel</option></select><button type="button" data-royal="turno">Escalar</button>
       </div>
@@ -269,7 +279,9 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
           ? Math.floor(Number(q<HTMLInputElement>('[data-role="ouro"]').value))
           : acao === 'turno'
             ? q<HTMLSelectElement>('[data-role="turno"]').value
-            : undefined;
+            : acao === 'arranjar'
+              ? q<HTMLSelectElement>('[data-role="noivo"]').value
+              : undefined;
     const err = deps.royal(acao, selected, extra);
     subjectFeedback = err ?? 'Feito.';
     render();
@@ -367,7 +379,18 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
     const v = subjectView(world, selected);
     q('.kg-subject-info').innerHTML = `
       <h3>${esc(v.nome)}</h3>
-      <p class="kg-muted">${esc(v.profissao)}${v.cargos.length ? `; cargos: ${esc(v.cargos.join(', '))}` : ''}; situação: ${esc(v.situacao)}</p>`;
+      <p class="kg-muted">${esc(v.profissao)}${v.cargos.length ? `; cargos: ${esc(v.cargos.join(', '))}` : ''}; situação: ${esc(v.situacao)}</p>
+      ${v.conjuge || v.filhos.length || v.gravida ? `<p class="kg-muted">${[v.conjuge ? `Casado(a) com ${esc(v.conjuge)}` : '', v.gravida ? 'grávida' : '', v.filhos.length ? `filhos: ${esc(v.filhos.join(', '))}` : ''].filter(Boolean).join('; ')}</p>` : ''}`;
+    // candidatos ao casamento arranjado: refeitos só quando muda a pessoa da ficha
+    const noivo = q<HTMLSelectElement>('[data-role="noivo"]');
+    if (noivo.dataset.for !== selected) {
+      noivo.dataset.for = selected;
+      noivo.innerHTML = Object.values(world.npcs)
+        .filter((o) => o.id !== selected && canRomance(o) && !spouseOf(world, o.id))
+        .sort((a, b) => (a.mind ? 0 : 1) - (b.mind ? 0 : 1) || a.name.localeCompare(b.name, 'pt'))
+        .map((o) => `<option value="${esc(o.id)}">${esc(o.name)}</option>`)
+        .join('');
+    }
     const set = (sel: string, show: boolean) => {
       const b = q<HTMLButtonElement>(sel);
       b.hidden = !show;
@@ -381,12 +404,13 @@ export function mountKingdomPanel(el: HTMLElement, world: World, deps: KingdomDe
     set('[data-royal="dar_ouro"]', v.vivo);
     set('[data-royal="investigar"]', v.vivo);
     q<HTMLElement>('.kg-shift').hidden = !v.podeTurno;
+    q<HTMLElement>('.kg-marry').hidden = !v.podeArranjar;
     if (v.podeTurno && document.activeElement !== q('[data-role="turno"]')) q<HTMLSelectElement>('[data-role="turno"]').value = v.turno;
     q('[data-royal="executar"]').textContent = confirming === 'executar' ? CONFIRM_TEXT.executar! : 'Executar';
     q('[data-royal="exilar"]').textContent = confirming === 'exilar' ? CONFIRM_TEXT.exilar! : 'Exilar';
     q('.kg-subject-feedback').textContent = subjectFeedback;
 
-    el.querySelectorAll<HTMLElement>('.kg-powers:not(.kg-shift)').forEach((row) => (row.hidden = !v.vivo));
+    el.querySelectorAll<HTMLElement>('.kg-powers:not(.kg-shift):not(.kg-marry)').forEach((row) => (row.hidden = !v.vivo));
     const chatBox = q<HTMLElement>('.kg-chat');
     chatBox.hidden = !v.temMente || !v.vivo;
     if (v.temMente) {
