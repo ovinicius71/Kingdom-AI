@@ -1,8 +1,12 @@
 import { addMemory } from '../memory';
 import { gameMinutes } from '../clock';
 import { distance, findLocation, INTERACT_DIST, normalizeKey, stepToward } from '../map';
+import { ESCOLTA_RAIO } from '../regicide/guard';
 import type { Npc, NpcId, PlannedAction, World } from '../types';
 import { ACTIONS } from './catalog';
+
+/** O rei pode ser alcançado (vivo e no trono). */
+const kingReachable = (world: World) => world.king.alive && !world.king.deposedBy;
 
 /** Prazo para alcançar uma pessoa (e para esperar uma conversa). */
 export const TARGET_TIMEOUT_MS = 60_000;
@@ -91,11 +95,11 @@ export function startTask(world: World, npc: Npc, action: PlannedAction, fromPla
   }
   const dest = def.destination(world, npc, action.params);
   const targetNpc = dest?.kind === 'npc' ? world.npcs[dest.id] : undefined;
-  if (dest?.kind === 'npc' && !targetNpc?.alive) {
+  if ((dest?.kind === 'npc' && !targetNpc?.alive) || (dest?.kind === 'rei' && !kingReachable(world))) {
     npc.task = null;
     return;
   }
-  const target = dest?.kind === 'pos' ? dest.pos : targetNpc ? { ...targetNpc.pos } : { ...npc.pos };
+  const target = dest?.kind === 'pos' ? dest.pos : targetNpc ? { ...targetNpc.pos } : dest?.kind === 'rei' ? { ...world.king.pos } : { ...npc.pos };
   npc.task = { action, fromPlan, phase: dest ? 'moving' : 'performing', target, remainingMs: def.durationMs, elapsedMs: 0 };
 }
 
@@ -114,9 +118,25 @@ export function progressTask(world: World, npc: Npc, simDtMs: number): void {
   }
   task.elapsedMs += simDtMs;
 
+  // o rei morreu ou foi deposto: quem ia até ele (escolta, agressor) para
+  if (def.targetsKing && !kingReachable(world)) {
+    npc.task = null;
+    return;
+  }
+
   if (task.phase === 'moving') {
     const targetsNpc = def.params.some((p) => p.kind === 'npc' && p.name === 'alvo');
-    if (targetsNpc) {
+    if (def.targetsKing) {
+      task.target = { ...world.king.pos };
+      if (distance(npc.pos, task.target) <= INTERACT_DIST) {
+        task.phase = 'performing';
+        return;
+      }
+      if (task.elapsedMs > TARGET_TIMEOUT_MS) {
+        abandon(world, npc, `${def.descricao}: o rei estava longe demais`);
+        return;
+      }
+    } else if (targetsNpc) {
       const t = world.npcs[String(task.action.params.alvo)];
       if (!t?.alive) {
         npc.task = null;
@@ -142,6 +162,11 @@ export function progressTask(world: World, npc: Npc, simDtMs: number): void {
   }
 
   if (task.phase === 'performing') {
+    if (def.followsKing && distance(npc.pos, world.king.pos) > ESCOLTA_RAIO) {
+      task.phase = 'moving';
+      task.elapsedMs = 0;
+      return;
+    }
     task.remainingMs -= simDtMs;
     if (task.remainingMs > 0) return;
     if (def.extendWhile?.(world, npc)) {

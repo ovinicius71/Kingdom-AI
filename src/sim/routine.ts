@@ -1,4 +1,5 @@
 import { GAME_MS_PER_HOUR, gameMinutes, hourOfDay } from './clock';
+import { onDuty } from './regicide/guard';
 import { withRng } from './rng';
 import type { Npc, PlannedAction, World } from './types';
 
@@ -50,6 +51,10 @@ export function chooseRoutineTask(world: World, npc: Npc): PlannedAction {
     return npc.needs.fome >= 60 && !recentlyFailedMeal(world, npc) ? { tipo: 'comer', params: { local: 'prisao' } } : { tipo: 'ir_a', params: { local: 'prisao' } };
   }
   const h = hourOfDay(world.clock);
+  // guarda de serviço não sai do lado do rei (só a fome crítica, no passo do NPC, tira do posto)
+  if (onDuty(world, npc) && !isCriticalHunger(npc)) return { tipo: 'escoltar', params: {} };
+  // turno da noite dorme de manhã no quartel
+  if (world.economy.escala[npc.id] === 'noite' && h >= 6 && h < 14) return { tipo: 'descansar', params: { local: npc.home } };
   if (npc.needs.fome >= 60 && !recentlyFailedMeal(world, npc)) return { tipo: 'comer', params: { local: npc.purse >= 1 ? 'mercado' : npc.home } };
   if (isNight(h) || npc.needs.energia <= 15) return { tipo: 'descansar', params: { local: npc.home } };
   if (h >= 6 && h < 8 && npc.needs.fome >= BREAKFAST_HUNGER && !recentlyFailedMeal(world, npc)) return { tipo: 'comer', params: { local: npc.home } };

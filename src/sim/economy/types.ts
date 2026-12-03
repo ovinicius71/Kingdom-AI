@@ -102,4 +102,8 @@ export interface EconomyState {
   cargos: Record<Cargo, NpcId | null>;
   lastHourTick: number;
   gameOver: { reason: string; timeMin: number } | null;
+  /** Escala real da guarda do rei (quem não está aqui fica no quartel). */
+  escala: Record<NpcId, 'dia' | 'noite'>;
+  /** A escala que o rei acredita existir (o que a capitã relatou ou ele mesmo mandou). */
+  escalaRelatada: Record<NpcId, 'dia' | 'noite'>;
 }

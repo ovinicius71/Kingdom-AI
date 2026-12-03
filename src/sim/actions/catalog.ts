@@ -5,6 +5,7 @@ import { payWage } from '../economy/treasury';
 import { emitEvent } from '../events';
 import { adjustRelation, getRelation } from '../relations';
 import { withRng } from '../rng';
+import { onDuty } from '../regicide/guard';
 import { isNight } from '../routine';
 import type { Npc, NpcId, Vec2, Visibility, World } from '../types';
 
@@ -12,7 +13,7 @@ export type ParamKind = 'npc' | 'location' | 'gold' | 'text';
 
 export interface ParamSpec { name: string; kind: ParamKind; required: boolean; descricao: string }
 
-export type Destination = { kind: 'pos'; pos: Vec2 } | { kind: 'npc'; id: NpcId } | null;
+export type Destination = { kind: 'pos'; pos: Vec2 } | { kind: 'npc'; id: NpcId } | { kind: 'rei' } | null;
 
 export interface ActionDef {
   tipo: string;
@@ -31,6 +32,10 @@ export interface ActionDef {
   validate?(world: World, actor: Npc, params: Record<string, string | number>): string | null;
   /** Se true ao fim da duração, repete mais um bloco de `durationMs`. */
   extendWhile?(world: World, actor: Npc): boolean;
+  /** Vai até o rei (a posição dele é seguida enquanto anda). */
+  targetsKing?: boolean;
+  /** Enquanto faz a ação, se o rei se afasta além de ESCOLTA_RAIO, volta a segui-lo. */
+  followsKing?: boolean;
 }
 
 const LOCAL: ParamSpec = { name: 'local', kind: 'location', required: true, descricao: 'id do local' };
@@ -71,9 +76,22 @@ const routineDefs: ActionDef[] = [
     params: [],
     durationMs: GAME_MS_PER_HOUR, // blocos de 1 hora de jogo (repete a noite toda)
     routine: true,
-    destination: (w, a) => toLocation(w, { local: a.status === 'preso' ? 'prisao' : a.home }),
+    destination: (w, a, p) => toLocation(w, { local: a.status === 'preso' ? 'prisao' : (p.local ?? a.home) }),
     execute: () => {},
     extendWhile: (w, a) => isNight(hourOfDay(w.clock)) && a.needs.energia < 100,
+  },
+  {
+    tipo: 'escoltar',
+    descricao: 'acompanhar e proteger o rei (guarda de serviço)',
+    params: [],
+    durationMs: GAME_MS_PER_HOUR / 4,
+    routine: true,
+    destination: () => ({ kind: 'rei' }),
+    execute: () => {},
+    available: (w, a) => onDuty(w, a),
+    extendWhile: (w, a) => onDuty(w, a),
+    targetsKing: true,
+    followsKing: true,
   },
   {
     tipo: 'trabalhar',

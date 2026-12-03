@@ -4,6 +4,7 @@ import { spend } from './economy/treasury';
 import type { Cargo } from './economy/types';
 import { emitEvent, witnessesOf } from './events';
 import { promoteToMind } from './promotion';
+import { isGuard, onDuty, type Turno } from './regicide/guard';
 import { addMemory } from './memory';
 import { adjustRelation } from './relations';
 import type { Npc, NpcId, World, WorldEvent } from './types';
@@ -156,5 +157,22 @@ export function giveGold(world: World, npcId: NpcId, valor: number): RoyalResult
   n.purse += v;
   adjustRelation(n, 'rei', { afinidade: Math.min(15, v / 5) });
   emitEvent(world, { kind: 'presente_rei', actorId: 'rei', targetId: n.id, pos: { ...n.pos }, visibility: 'discreto', importance: 4, description: `O rei deu ${v} de ouro a ${n.name}` });
+  return OK;
+}
+
+/** O rei põe um guarda (soldado ou a capitã) num turno ao seu lado, ou o manda de volta ao quartel (null). */
+export function setShift(world: World, npcId: NpcId, turno: Turno | null): RoyalResult {
+  const n = world.npcs[npcId];
+  if (!n?.alive || !isGuard(n)) return fail(`${n?.name ?? 'Essa pessoa'} não é da guarda.`);
+  const e = world.economy;
+  if (turno) {
+    e.escala[npcId] = turno;
+    e.escalaRelatada[npcId] = turno;
+  } else {
+    delete e.escala[npcId];
+    delete e.escalaRelatada[npcId];
+  }
+  // fora do turno a troca vale na hora: larga a escolta
+  if (n.task?.action.tipo === 'escoltar' && !onDuty(world, n)) n.task = null;
   return OK;
 }

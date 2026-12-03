@@ -3,6 +3,7 @@ import { createBackgroundCast, MIND_CAST, type CastEntry } from './cast';
 import { seasonOf } from './economy/calendar';
 import { createEconomy, stepEconomy } from './economy/index';
 import { createDefaultMap } from './map';
+import { initialShifts } from './regicide/guard';
 import { createKing, stepKing } from './regicide/king';
 import { createRng } from './rng';
 import { chooseRoutineTask, isCriticalHunger, recentlyFailedMeal, updateNeeds } from './routine';
@@ -90,6 +91,10 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
     a.relations.rei = { afinidade: Math.round((a.traits.lealdade - 50) / 2), confianca: 30, medo: 20, romance: 0 };
   }
 
+  const economy = createEconomy();
+  economy.escala = initialShifts(Object.values(npcs));
+  economy.escalaRelatada = { ...economy.escala };
+
   return {
     clock: { simMs: 0, speed: 1, paused: false },
     map,
@@ -99,7 +104,7 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
     bubbles: [],
     rngState: rng.state(),
     nextId: 1,
-    economy: createEconomy(),
+    economy,
     seed,
     audiences: [],
     kingChats: {},
