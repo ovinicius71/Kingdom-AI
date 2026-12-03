@@ -1,6 +1,7 @@
 import { gameMinutes } from '../clock';
 import { emitEvent } from '../events';
 import { handleScheduledPlot } from '../regicide/plots';
+import { hourlyRegicide } from '../regicide/unrest';
 import type { World } from '../types';
 import { hourlyAudiences } from '../audiences';
 import { hourlyBuildings } from './buildings';
@@ -80,6 +81,7 @@ function runHour(world: World, hour: number): void {
   hourlyAudiences(world);
   for (const n of Object.values(world.npcs)) checkStarvation(world, n);
   hourlySatisfaction(world);
+  hourlyRegicide(world);
   if (h === 6) {
     rollHarshWinter(world);
     dailyStock(world);

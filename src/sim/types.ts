@@ -102,6 +102,12 @@ export interface Npc {
   /** Casa e ofício de antes de virar guarda-costas (voltam quando deixa o cargo). */
   prevHome?: LocationId;
   prevWorkplace?: LocationId;
+  /** Última semente de ideia contra o rei (min de jogo). */
+  lastSeedMin?: number;
+  /** Quando foi solto da prisão (min de jogo). */
+  releasedAtMin?: number;
+  /** Quando o rei lhe tirou um cargo (min de jogo). */
+  lostCargoMin?: number;
 }
 
 export type Visibility = 'publico' | 'discreto' | 'secreto';

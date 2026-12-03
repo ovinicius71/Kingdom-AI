@@ -120,4 +120,6 @@ export interface EconomyState {
   escala: Record<NpcId, 'dia' | 'noite'>;
   /** A escala que o rei acredita existir (o que a capitã relatou ou ele mesmo mandou). */
   escalaRelatada: Record<NpcId, 'dia' | 'noite'>;
+  /** Último surto de desespero contra o rei (min de jogo). */
+  lastSurtoMin?: number;
 }

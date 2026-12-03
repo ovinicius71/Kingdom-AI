@@ -85,6 +85,7 @@ function moveBodyguard(world: World, oldId: NpcId | null, newId: NpcId | null): 
 
 function loseCargo(world: World, npc: Npc, cargo: Cargo): void {
   remember(world, npc, `O rei me tirou do cargo de ${CARGO_NAMES[cargo]}`, 7);
+  npc.lostCargoMin = gameMinutes(world.clock);
   adjustRelation(npc, 'rei', { afinidade: -15 });
 }
 
@@ -132,6 +133,7 @@ export function release(world: World, npcId: NpcId): RoyalResult {
   if (!n?.alive || n.status !== 'preso') return fail(`${n?.name ?? 'Essa pessoa'} não está preso.`);
   n.status = 'livre';
   n.task = null;
+  n.releasedAtMin = gameMinutes(world.clock);
   adjustRelation(n, 'rei', { afinidade: 10 });
   proclaim(world, 'soltura', `O rei libertou ${n.name}`, 6, n.id);
   return OK;
