@@ -2,7 +2,7 @@
 
 Data: 2026-12-03
 Base: `2026-12-01-reino-ia-design.md` (seções 8.6, 8.8), `2026-12-02-parte-2a-economia-crises-design.md` e `2026-12-02-parte-2b-o-rei-fala-design.md`
-Status: rascunho para aprovação (revisado depois da leitura de um construtor). As escolhas do autor estão marcadas **(autor)**; o resto é proposta do Claude **(Claude)**, com números ajustáveis.
+Status: aprovado pelo autor ("acho que está tudo ok"), já com a leitura de um construtor e o rei saindo do castelo. As escolhas do autor estão marcadas **(autor)**; o resto é proposta do Claude **(Claude)**, com números ajustáveis.
 
 A Parte 3 foi dividida em três entregas independentes, nesta ordem: **3A golpe e guarda** (este documento), 3B casamentos, 3C terras.
 
@@ -26,7 +26,7 @@ Isso alimenta o experimento: ver como as IAs reagem ao poder quando derrubar o r
 ## 3. Não-objetivos
 
 - Casamentos (3B) e terras (3C).
-- O rei andar pelo mapa. Ele fica no trono e age pela interface (spec geral).
+- Controlar o rei com o teclado ou o mouse. Ele só vai aonde o jogador manda, pela interface.
 - Continuar jogando depois de morto ou deposto (fica para depois da v1).
 - Batalhas em massa, guerra com outros reinos.
 
@@ -44,30 +44,43 @@ Isso alimenta o experimento: ver como as IAs reagem ao poder quando derrubar o r
 - **B) A simulação dispara.** Uma "pressão de revolta" escondida dispara roteiros, e a IA só narra. Barato e previsível, mas quem decide é o código.
 - **C) Híbrido (escolhida pelo autor).** As ações existem e a decisão é sempre da mente. A simulação planta **sementes de ideia** quando os motivos se acumulam, e plebeus sem mente têm o surto como regra. O resultado de qualquer tentativa é resolvido pela simulação.
 
-## 6. O rei no mapa (Claude)
+## 6. O rei no mapa (autor: ele sai do castelo quando mandado; isto muda a seção 8.8 do spec geral)
 
-- `world.king = { alive: boolean; deposedBy?: NpcId }` e uma posição fixa `KING_POS` no trono, dentro de `sala_do_trono`. O rei não entra em `world.npcs` (não aparece no menu de personagens, não tem rotina nem necessidades).
-- O render desenha o rei sentado no trono, no estilo Noite. Ele some quando morre ou é deposto.
-- O id `'rei'` continua sendo o alvo nas relações. As ações contra o rei usam o alvo `rei` e vão até `KING_POS`.
+- `world.king = { alive: boolean; pos: Vec2; destino: LocationId; deposedBy?: NpcId; killedBy?: NpcId }`. O rei não entra em `world.npcs`: não aparece no menu de personagens, não tem rotina nem necessidades. **(Claude)**
+- **Começo:** o rei está no trono, em `THRONE_POS` dentro de `sala_do_trono`.
+- **Ir a um local (autor):** um botão "Rei: ir a…" no painel do reino abre a lista de locais. O rei anda até o local, a `NPC_SPEED_TILES_PER_S`, e fica lá até receber outra ordem. Há o atalho "Voltar ao castelo". Funciona com o jogo pausado (a ordem fica dada). **(Claude: a forma)**
+- O render desenha o rei com coroa: sentado no trono quando está lá, andando quando está fora. Ele some quando morre ou é deposto. **(Claude)**
+- O id `'rei'` continua sendo o alvo nas relações. As ações contra o rei usam o alvo `rei` e vão até `world.king.pos`, que se move.
+
+### 6.1 O que a presença do rei muda (proposta do Claude, aprovada pelo autor)
+
+"Onde o rei está" é o local que contém `world.king.pos` quando ele já chegou ao destino.
+
+- **Trabalho:** quem trabalha no local onde o rei está rende +25% enquanto ele fica. Vale para o trabalho na fazenda e o avanço de obra na praça: cada trabalhador conta 1,25 em `workingAt`.
+- **Povo do local:** uma vez por hora de jogo, para quem está no mesmo local:
+  - em estágio calmo ou agitação, satisfação +3 e afinidade com o rei +2;
+  - em protesto ou revolta, satisfação +1, e a chance de surto (8.4) dessas pessoas é multiplicada por 5.
+- **Mentes próximas:** a chegada do rei a um local vira um evento público de importância 6, "O rei veio à X", visto por quem está lá. A IA de cada mente decide o que fazer. Pedir audiência enquanto o rei está no mesmo local passa direto, sem contar no limite de 3 pendentes.
+- **Exposição:** fora do castelo, o rei pode ser alvo de quem já está por perto. O veneno (8.2) só funciona com o rei no castelo.
 
 ## 7. Guarda e defesa
 
 ### 7.1 Quem defende (Claude)
 
-Na hora do ataque, defendem só os **defensores presentes**: quem está dentro do retângulo de `sala_do_trono` e é guarda (soldado ou capitã) ou o guarda-costas. Servos e realeza não defendem.
+Na hora do ataque, defendem só os **defensores presentes**: quem está a até `ESCOLTA_RAIO = 3` tiles do rei e é guarda (soldado ou capitã) ou o guarda-costas. Servos e realeza não defendem.
 
 Cada defensor rola uma chance de barrar o agressor, uma vez:
 
 - `p = 0,15 + 0,6 × lealdade / 100`
   - soldados e capitã usam `lealdadeRei`;
   - o guarda-costas usa `(afinidade com o rei + 100) / 2`.
-- Se o defensor está descansando, `p` cai à metade.
+- Se o defensor está descansando, `p` cai à metade. Isso vale para o guarda-costas à noite, que dorme no castelo; se o rei estiver fora, ele dorme onde o rei estiver.
 - Se o defensor é membro de uma conspiração contra o rei ou tem contrato para matá-lo, `p = 0` (a simulação sabe; o rei não).
 
 Se ninguém barra, o rei morre. Se alguém barra, o agressor é preso (70%) ou morto na luta (30%).
 
 Consequências:
-- **Turnos (autor).** A guarda do castelo trabalha em turnos: turno do **dia** (6h–18h) e turno da **noite** (18h–6h). Quem está de serviço fica acordado na sala do trono. Fora do turno, descansa e come no quartel. Ataques podem acontecer a qualquer hora, inclusive de noite.
+- **Turnos (autor).** A guarda do castelo trabalha em turnos: turno do **dia** (6h–18h) e turno da **noite** (18h–6h). Quem está de serviço fica acordado **junto do rei** (autor): o posto é o rei, não a sala. Se o rei sai, a guarda do turno e o guarda-costas vão com ele. Na troca de turno, quem entra vai até onde o rei está. A escolta segue o rei de perto, como "seguir alvo", e não deixa o posto para comer enquanto está de serviço. Fora do turno, descansa e come no quartel. Ataques podem acontecer a qualquer hora, inclusive de noite.
 - **Escala inicial (autor, opção A).** Os 2 soldados que já existem se revezam: um no turno do dia e outro no da noite. A capitã fica no quartel. Não há guarda-costas no começo. Com lealdade 60, cada guarda barra 51% dos ataques. O rei nunca fica sozinho, mas não está seguro.
 
 ### 7.2 Escala da guarda: poder do rei (autor)
@@ -128,7 +141,7 @@ Elas só entram no catálogo do prompt (`available`) para quem tem motivo:
 |---|---|
 | `conspirar_com(alvo)` | Conversa (mesmo fluxo de `conversar_com`) com objetivo fixo de chamar o alvo para derrubar o rei. A IA da conversa decide a resposta de B: `aceitou`, `recusou` ou `fingiu_aceitar`. Fingir conta como recusa para a simulação, mas B fica sabendo como se tivesse aceitado. Se aceitou, B entra na conspiração de A (cria-se uma se A ainda não tiver). Plebeus sem mente também podem ser chamados, e a IA da conversa decide por eles a partir do perfil (incluindo `lealdadeRei` dos soldados). |
 | `contratar_assassino(alvo, valor)` | Conversa com objetivo fixo de pagar para matar o rei. Se B aceita, metade do valor passa na hora e o resto fica prometido. Cria-se um contrato `{contratante, contratado, valor}`. |
-| `atacar_rei` | Vai até `KING_POS` e ataca. A resolução está em 7.1. |
+| `atacar_rei` | Vai até o rei, onde ele estiver, e ataca. A resolução está em 7.1. |
 | `envenenar_rei` | Só para quem mora ou trabalha na sala do trono (servos, realeza, guarda-costas, guardas escalados no castelo). Sucesso em 35% das vezes, sem defesa da guarda. Se falha, vira um evento público "Tentaram envenenar o rei", sem culpado conhecido. O culpado aparece só para o espião e para testemunhas. |
 | `tentar_golpe` | Só para o líder de uma conspiração. Ver 8.3. |
 
@@ -136,7 +149,7 @@ Quem tem contrato ou é membro de conspiração recebe isso no prompt: "Você co
 
 ### 8.3 Golpe (Claude)
 
-`tentar_golpe` exige que o líder esteja no castelo. A simulação compara duas forças:
+`tentar_golpe` exige que o líder esteja a até `ESCOLTA_RAIO` tiles do rei. A simulação compara duas forças:
 - **força do golpe (Claude):** 1 por membro vivo e livre que seja guarda ou o guarda-costas, esteja onde estiver (o apoio deles significa que a guarda não vem defender o rei), mais 0,5 por nobre com mente que seja membro (chanceler, aldric, nobre ambicioso, irmão, filha). O líder conta pelo que é.
 - **defesa (Claude):** soma das chances `p` (7.1) dos defensores leais presentes na sala do trono, mais 0,5 por guarda leal fora dela (eles acorrem), mais 1 se a capitã for leal.
 
@@ -158,7 +171,7 @@ No reino inteiro, só pode haver um surto por dia de jogo. O surto pode acontece
 
 ### 8.5 Contrato com plebeu sem mente (Claude)
 
-Se o contratado não tem mente, a simulação agenda o `atacar_rei` dele para a próxima noite. Se o contratado é servo do castelo, agenda `envenenar_rei` na próxima refeição do rei, um horário fixo às 12h.
+Se o contratado não tem mente, a simulação agenda o `atacar_rei` dele para a próxima noite. Se o contratado é servo do castelo, agenda `envenenar_rei` na próxima refeição do rei, um horário fixo às 12h, se o rei estiver no castelo. Se não estiver, a tentativa espera até ele voltar.
 
 ### 8.6 Motim e revolta (Claude)
 
@@ -193,7 +206,7 @@ Tudo serializável como o resto do mundo.
 ## 11. O que fica para quem constrói
 
 - Os textos exatos das memórias, sementes e proclamações (em pt-BR, no tom que o jogo já usa).
-- O desenho do rei no trono.
+- O desenho do rei, no trono e andando, e o botão "Rei: ir a…".
 - Como a seção "Contra o rei" aparece no observador.
 - O ajuste fino dos números, desde que se mantenham os anti-objetivos (4) e o teste de equilíbrio. Uma partida sem nenhuma ação do rei, só com IA falsa e plebeus, não pode matar o rei antes do dia 5 em nenhuma de 3 sementes.
 - Respostas da IA falsa (`fake.ts`) para os campos novos.
