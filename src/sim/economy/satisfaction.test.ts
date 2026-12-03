@@ -78,7 +78,7 @@ test('< 15 por 12 h em protesto → revolta com saque; revolta por 24 h → depo
   expect(w.economy.treasuryReal).toBeCloseTo(210);
   expect(w.events.some((e) => e.kind === 'revolta' && e.importance === 9)).toBe(true);
   holdAt(5, 25);
-  expect(w.economy.gameOver?.reason).toBe('O povo depôs o rei');
+  expect(w.economy.gameOver?.reason).toMatch(/^O povo(, liderado por .+,)? depôs o rei$/);
 });
 
 test('kingdomSatisfaction ignora mortos', () => {

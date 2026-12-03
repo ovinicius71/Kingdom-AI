@@ -37,6 +37,22 @@ const intensity = (npc: Npc, id: string) => {
   return Math.abs(r.afinidade) + r.romance + r.medo;
 };
 
+/** O que a pessoa combinou contra o rei (só ela e os cúmplices sabem). */
+function plotLines(world: World, npc: Npc): string[] {
+  const nome = (id: string) => world.npcs[id]?.name ?? id;
+  const out: string[] = [];
+  const c = world.conspiracies.find((x) => x.liderId === npc.id || x.membros.includes(npc.id));
+  if (c) {
+    const outros = [c.liderId, ...c.membros].filter((id) => id !== npc.id && world.npcs[id]?.alive);
+    out.push(`- Você conspira contra o rei com: ${outros.map(nome).join(', ') || 'ninguém mais (os outros caíram)'}${c.liderId === npc.id ? ' (você lidera)' : ''}`);
+  }
+  for (const t of world.contracts) {
+    if (t.contratadoId === npc.id) out.push(`- Você aceitou ${t.valor} de ouro de ${nome(t.contratanteId)} para matar o rei (já recebeu ${t.pago})`);
+    if (t.contratanteId === npc.id) out.push(`- Você contratou ${nome(t.contratadoId)} para matar o rei por ${t.valor} de ouro (já pagou ${t.pago})`);
+  }
+  return out;
+}
+
 export function buildThinkMessages(world: World, npc: Npc): ChatMessage[] {
   const mind = npc.mind;
   const now = gameMinutes(world.clock);
@@ -65,6 +81,7 @@ export function buildThinkMessages(world: World, npc: Npc): ChatMessage[] {
     `- Seu ouro: ${npc.purse}`,
     ...(cargosOf(world, npc.id).length ? [`- Seus cargos: ${cargosOf(world, npc.id).map((c) => CARGO_NAMES[c]).join(', ')}`] : []),
     ...(world.economy.cargos.guarda_costas === npc.id ? ['- Seu dever: ficar ao lado do rei e protegê-lo (de dia o acompanha; à noite dorme perto dele).'] : []),
+    ...plotLines(world, npc),
     ...(npc.status === 'preso' ? ['- Você está PRESO na prisão do castelo.'] : []),
     `- Fazendo agora: ${npc.task ? describeAction(world, npc.task.action) : 'nada'}`,
   ];

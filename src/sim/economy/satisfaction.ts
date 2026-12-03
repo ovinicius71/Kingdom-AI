@@ -96,7 +96,8 @@ function updateStage(world: World): void {
   else eco.lowSinceMin = null;
 
   if (eco.stage === 'revolta' && eco.revoltSinceMin !== null && now - eco.revoltSinceMin >= DEPOSE_AFTER_MIN) {
-    eco.gameOver = { reason: 'O povo depôs o rei', timeMin: now };
+    const lid = eco.cargos.lider_camponeses ? world.npcs[eco.cargos.lider_camponeses] : undefined;
+    eco.gameOver = { reason: lid?.alive && lid.status === 'livre' ? `O povo, liderado por ${lid.name}, depôs o rei` : 'O povo depôs o rei', timeMin: now };
     addAlert(world, 'O povo depôs o rei');
     return;
   }

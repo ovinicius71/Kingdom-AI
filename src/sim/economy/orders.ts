@@ -322,6 +322,14 @@ export function investigationFacts(world: World, alvoId: NpcId): string[] {
   for (const e of world.events) {
     if (e.kind === 'assassinato' && e.actorId === alvoId && e.targetId) facts.push(`Matou ${world.npcs[e.targetId]?.name ?? e.targetId}`);
   }
+  const nome = (id: NpcId) => world.npcs[id]?.name ?? id;
+  const c = world.conspiracies.find((x) => x.liderId === alvoId || x.membros.includes(alvoId));
+  if (c) facts.push(`Conspira contra o rei com ${[c.liderId, ...c.membros].filter((id) => id !== alvoId).map(nome).join(', ')}`);
+  for (const t of world.contracts) {
+    if (t.contratanteId === alvoId) facts.push(`Contratou ${nome(t.contratadoId)} para matar o rei`);
+    if (t.contratadoId === alvoId) facts.push(`Foi contratado por ${nome(t.contratanteId)} para matar o rei`);
+  }
+  if (world.king.poisonAttempts.includes(alvoId)) facts.push('Tentou envenenar o rei');
   return facts.length ? facts : ['Nada de suspeito'];
 }
 
