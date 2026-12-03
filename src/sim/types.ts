@@ -144,7 +144,15 @@ export interface World {
   /** Conversas do rei com cada súdito. */
   kingChats: Record<NpcId, ChatLine[]>;
   king: KingState;
+  /** Conspirações contra o rei (verdade; só o observador vê). */
+  conspiracies: Conspiracy[];
+  /** Contratos para matar o rei (verdade; só o observador vê). */
+  contracts: Contract[];
 }
+
+export interface Conspiracy { id: string; liderId: NpcId; membros: NpcId[]; criadaMin: number }
+
+export interface Contract { id: string; contratanteId: NpcId; contratadoId: NpcId; valor: number; pago: number; criadoMin: number; veneno: boolean }
 
 /** O rei: não é um NPC; anda só quando o jogador manda. */
 export interface KingState {

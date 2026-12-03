@@ -5,6 +5,7 @@ import { payWage } from '../economy/treasury';
 import { emitEvent } from '../events';
 import { adjustRelation, getRelation } from '../relations';
 import { withRng } from '../rng';
+import { hasRegicideMotive, resolveAttack } from '../regicide/attack';
 import { onDuty } from '../regicide/guard';
 import { isNight } from '../routine';
 import type { Npc, NpcId, Vec2, Visibility, World } from '../types';
@@ -253,4 +254,18 @@ const pedirAudiencia: ActionDef = {
   execute: (w, a, p) => requestAudience(w, a, String(p.motivo ?? '')),
 };
 
-export const ACTIONS: Record<string, ActionDef> = Object.fromEntries([...routineDefs, ...socialDefs, assassinar, pedirAudiencia].map((d) => [d.tipo, d]));
+const atacarRei: ActionDef = {
+  tipo: 'atacar_rei',
+  descricao: 'atacar o rei para matá-lo (traição: se a guarda te barrar, prisão ou morte)',
+  params: [],
+  durationMs: 2000,
+  routine: false,
+  destination: () => ({ kind: 'rei' }),
+  targetsKing: true,
+  available: (w, a) => w.king.alive && !w.king.deposedBy && hasRegicideMotive(w, a),
+  execute: (w, a) => {
+    resolveAttack(w, a);
+  },
+};
+
+export const ACTIONS: Record<string, ActionDef> = Object.fromEntries([...routineDefs, ...socialDefs, assassinar, pedirAudiencia, atacarRei].map((d) => [d.tipo, d]));

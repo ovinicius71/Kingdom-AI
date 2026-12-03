@@ -109,6 +109,8 @@ export function createWorld(seed: number, opts: { backgroundCount?: number } = {
     audiences: [],
     kingChats: {},
     king: createKing(map),
+    conspiracies: [],
+    contracts: [],
   };
 }
 

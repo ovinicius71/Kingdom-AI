@@ -49,5 +49,7 @@ export function mkWorld(npcs: Npc[]): World {
     audiences: [],
     kingChats: {},
     king: createKing(map),
+    conspiracies: [],
+    contracts: [],
   };
 }
