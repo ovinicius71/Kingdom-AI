@@ -4,6 +4,7 @@ import { distance, findLocation, INTERACT_DIST, normalizeKey, stepToward } from 
 import { ESCOLTA_RAIO } from '../regicide/guard';
 import type { Npc, NpcId, PlannedAction, World } from '../types';
 import { ACTIONS } from './catalog';
+import { CHILD_ACTIONS } from '../family/growth';
 
 /** O rei pode ser alcançado (vivo e no trono). */
 const kingReachable = (world: World) => world.king.alive && !world.king.deposedBy;
@@ -12,6 +13,8 @@ const kingReachable = (world: World) => world.king.alive && !world.king.deposedB
 export const TARGET_TIMEOUT_MS = 60_000;
 /** Prazo para chegar a um local (o mapa todo cabe nisso no passo de 1,5 tile/s). */
 export const LOCATION_TIMEOUT_MS = 90_000;
+/** Ações que não se fazem com uma criança. */
+const ADULT_ONLY_TARGET = new Set(['cortejar', 'pedir_namoro', 'pedir_em_casamento', 'ter_um_caso', 'conspirar_com', 'contratar_assassino']);
 /** O que um preso ainda pode decidir fazer. */
 export const PRISONER_ACTIONS: readonly string[] = ['descansar', 'pedir_audiencia'];
 
@@ -46,6 +49,7 @@ export function validateAction(
   const def = ACTIONS[tipo];
   if (!def) return { ok: false, error: `ação desconhecida: "${String(raw.tipo)}"` };
   if (actor.status === 'preso' && !PRISONER_ACTIONS.includes(tipo)) return { ok: false, error: `${tipo}: você está preso` };
+  if (actor.role === 'criança' && !CHILD_ACTIONS.includes(tipo)) return { ok: false, error: `${tipo}: você ainda é criança` };
   if (def.available && !def.available(world, actor)) return { ok: false, error: `${tipo}: não está disponível agora` };
   const nested = raw.params && typeof raw.params === 'object' ? (raw.params as Record<string, unknown>) : {};
   const src: Record<string, unknown> = { ...nested, ...raw };
@@ -82,6 +86,8 @@ export function validateAction(
         break;
     }
   }
+  const alvo = params.alvo !== undefined ? world.npcs[String(params.alvo)] : undefined;
+  if (alvo?.role === 'criança' && ADULT_ONLY_TARGET.has(tipo)) return { ok: false, error: `${tipo}: ${alvo.name} é uma criança` };
   const check = def.validate?.(world, actor, params);
   if (check) return { ok: false, error: `${tipo}: ${check}` };
   return { ok: true, action: { tipo, params } };

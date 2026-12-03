@@ -5,6 +5,7 @@ import { hourlyPresence } from '../regicide/presence';
 import { hourlyAffairs } from '../family/jealousy';
 import { dailyCommonerCouples } from '../family/commoners';
 import { dailyPregnancies, hourlyBirths } from '../family/births';
+import { hourlyGrowth } from '../family/growth';
 import { hourlyRegicide } from '../regicide/unrest';
 import type { World } from '../types';
 import { hourlyAudiences } from '../audiences';
@@ -89,6 +90,7 @@ function runHour(world: World, hour: number): void {
   hourlyPresence(world);
   hourlyAffairs(world);
   hourlyBirths(world);
+  hourlyGrowth(world);
   if (h === 6) {
     rollHarshWinter(world);
     dailyStock(world);

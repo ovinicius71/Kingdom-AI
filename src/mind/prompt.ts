@@ -13,6 +13,7 @@ import { describeDecree, PUBLIC_DECREES } from '../sim/economy/orders';
 import { foodText, STAGE_TEXT } from './order-decision';
 import { coupleOf, partnerId } from '../sim/family/couples';
 import { childrenOf } from '../sim/family/people';
+import { CHILD_ACTIONS } from '../sim/family/growth';
 
 export const KNOWN_PEOPLE = 8;
 
@@ -152,6 +153,7 @@ export function buildThinkMessages(world: World, npc: Npc): ChatMessage[] {
   const actions = Object.values(ACTIONS)
     .filter((d) => !d.available || d.available(world, npc))
     .filter((d) => npc.status !== 'preso' || PRISONER_ACTIONS.includes(d.tipo))
+    .filter((d) => npc.role !== 'criança' || CHILD_ACTIONS.includes(d.tipo))
     .map((d) => `- ${d.tipo}(${d.params.map((p) => p.name).join(', ')}): ${d.descricao}`);
   const locais = Object.values(world.map.locations)
     .filter((l) => l.kind !== 'casa' || l.id === npc.home)

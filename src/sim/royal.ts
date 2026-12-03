@@ -96,6 +96,7 @@ function loseCargo(world: World, npc: Npc, cargo: Cargo): void {
 export function appoint(world: World, npcId: NpcId, cargo: Cargo): RoyalResult {
   const n = world.npcs[npcId];
   if (!isFree(n)) return fail(`${world.npcs[npcId]?.name ?? "Essa pessoa"} não está livre para assumir um cargo.`);
+  if (n.role === 'criança') return fail(`${n.name} é uma criança.`);
   const c = world.economy.cargos;
   if (c[cargo] === npcId) return fail(`${n.name} já é ${CARGO_NAMES[cargo]}.`);
   const prev = c[cargo] ? world.npcs[c[cargo]!] : undefined;
@@ -166,6 +167,7 @@ export function exile(world: World, npcId: NpcId): RoyalResult {
 export function execute(world: World, npcId: NpcId): RoyalResult {
   const n = world.npcs[npcId];
   if (!n?.alive) return fail('Essa pessoa não está no reino.');
+  if (n.role === 'criança') return fail('Não se executa uma criança.');
   removeFromKingdom(world, n, 'executado');
   everyoneFears(world, n, 15);
   friendsResent(world, n, 20);
